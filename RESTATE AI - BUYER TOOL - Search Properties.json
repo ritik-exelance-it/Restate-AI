@@ -1,0 +1,614 @@
+{
+  "name": "RESTATE AI - BUYER TOOL - Search Properties",
+  "nodes": [
+    {
+      "parameters": {
+        "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        2432,
+        352
+      ],
+      "id": "eb6dbc25-a38f-4a62-a18a-1f173001fa38",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "u9luvcIofajMncdX",
+          "name": "OpenRouter account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "maxItems": 5
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1808,
+        208
+      ],
+      "id": "7895e60d-eff5-4eca-906b-aadd67d5a73f",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "query"
+            },
+            {
+              "name": "location"
+            },
+            {
+              "name": "property_type"
+            },
+            {
+              "name": "bedrooms"
+            },
+            {
+              "name": "budget_min"
+            },
+            {
+              "name": "budget_max"
+            },
+            {
+              "name": "possession_preference"
+            },
+            {
+              "name": "user_id"
+            },
+            {
+              "name": "user_role"
+            },
+            {
+              "name": "request_id"
+            },
+            {
+              "name": "conversation_id"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "29e1f62d-a653-4062-a374-cbd2f6eeb43e",
+      "name": "Tool Input — Search Properties"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $json;\n\nconst r =\n  data.search_requirements ||\n  data.requirements ||\n  {};\n\nconst normalize = value => {\n  if (\n    value === undefined ||\n    value === null ||\n    value === ''\n  ) {\n    return null;\n  }\n\n  return value;\n};\n\nconst numberOrNull = value => {\n  if (\n    value === undefined ||\n    value === null ||\n    value === ''\n  ) {\n    return null;\n  }\n\n  const n = Number(value);\n\n  return Number.isFinite(n) ? n : null;\n};\n\n// ============================================================\n// BASIC REQUIREMENTS\n// ============================================================\n\nconst location =\n  normalize(r.location);\n\nconst propertyType =\n  normalize(r.property_type);\n\nconst bedrooms =\n  numberOrNull(r.bedrooms);\n\nconst budgetMin =\n  numberOrNull(r.budget_min);\n\nconst budgetMax =\n  numberOrNull(r.budget_max);\n\n// ============================================================\n// PARKING\n// ============================================================\n\nlet parkingMin =\n  numberOrNull(r.parking_min);\n\n// If parking_min was not extracted,\n// try to recover it from the original input text.\nif (parkingMin === null) {\n\n  const possibleText = [\n    data.text,\n    data.query,\n    data.message,\n    data.user_message,\n    data.input,\n    data.prompt\n  ]\n    .filter(value =>\n      typeof value === 'string'\n    )\n    .join(' ');\n\n  const parkingMatch =\n    possibleText.match(\n      /(\\d+)\\s*(?:parking|parkings|car\\s*parking|car\\s*parkings)/i\n    );\n\n  if (parkingMatch) {\n    parkingMin =\n      numberOrNull(\n        parkingMatch[1]\n      );\n  }\n}\n\n// ============================================================\n// OTHER REQUIREMENTS\n// ============================================================\n\nconst carpetArea =\n  numberOrNull(\n    r.minimum_carpet_area_sqft\n  );\n\nconst possession =\n  normalize(\n    r.possession_preference\n  );\n\nconst furnished =\n  normalize(\n    r.furnished_status\n  );\n\nconst amenities =\n  Array.isArray(r.amenities)\n    ? r.amenities\n    : [];\n\nconst purpose =\n  normalize(r.purpose);\n\n// ============================================================\n// REQUIRED FIELDS\n// ============================================================\n\nif (!location) {\n  throw new Error(\n    'Buyer requirement missing: location'\n  );\n}\n\nif (bedrooms === null) {\n  throw new Error(\n    'Buyer requirement missing: bedrooms'\n  );\n}\n\n// Budget is OPTIONAL.\n// Do NOT throw an error when budget is null.\n\n// ============================================================\n// OUTPUT\n// ============================================================\n\nreturn [\n  {\n    json: {\n      ...data,\n\n      search_requirements: {\n        location,\n        property_type:\n          propertyType || 'apartment',\n\n        bedrooms,\n\n        budget_min:\n          budgetMin,\n\n        budget_max:\n          budgetMax,\n\n        possession_preference:\n          possession,\n\n        parking_min:\n          parkingMin,\n\n        furnished_status:\n          furnished,\n\n        minimum_carpet_area_sqft:\n          carpetArea,\n\n        amenities,\n\n        purpose\n      }\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        0
+      ],
+      "id": "2f685038-5ff1-4fb8-acc2-0bf4fdfe07d1",
+      "name": "Validate Property Search"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblilDLeL70CUu6xA",
+          "mode": "list",
+          "cachedResultName": "Properties",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblilDLeL70CUu6xA"
+        },
+        "options": {},
+        "sort": {
+          "property": []
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        784,
+        208
+      ],
+      "id": "4d30d29f-09fa-4dc9-a560-b8cc8d6dd357",
+      "name": "Airtable — Properties"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nconst req = $('Validate Property Search').first().json;\n\nconst norm = v => String(v ?? \"\").trim().toLowerCase();\n\nconst location = norm(req.location);\nconst propertyType = norm(req.property_type);\n\nconst bedrooms =\n  req.bedrooms !== null &&\n  req.bedrooms !== undefined &&\n  req.bedrooms !== \"\"\n    ? Number(req.bedrooms)\n    : null;\n\nconst budgetMin =\n  req.budget_min !== null &&\n  req.budget_min !== undefined &&\n  req.budget_min !== \"\"\n    ? Number(req.budget_min)\n    : null;\n\nconst budgetMax =\n  req.budget_max !== null &&\n  req.budget_max !== undefined &&\n  req.budget_max !== \"\"\n    ? Number(req.budget_max)\n    : null;\n\nconst possession =\n  norm(req.possession_preference);\n\nconst parkingMin =\n  req.parking_min !== null &&\n  req.parking_min !== undefined &&\n  req.parking_min !== \"\"\n    ? Number(req.parking_min)\n    : null;\n\nconst furnished =\n  norm(req.furnished_status);\n\nconst minCarpet =\n  req.minimum_carpet_area_sqft !== null &&\n  req.minimum_carpet_area_sqft !== undefined &&\n  req.minimum_carpet_area_sqft !== \"\"\n    ? Number(req.minimum_carpet_area_sqft)\n    : null;\n\nconst amenities =\n  Array.isArray(req.amenities)\n    ? req.amenities.map(norm).filter(Boolean)\n    : [];\n\nconst results = [];\n\nfor (const item of items) {\n\n  const p = item.json.fields || item.json;\n\n  // AVAILABLE\n  if (\n    norm(p.listing_status) !== \"available\"\n  ) {\n    continue;\n  }\n\n  // LOCATION\n  if (\n    location &&\n    norm(p.location) !== location\n  ) {\n    continue;\n  }\n\n  // PROPERTY TYPE\n  if (\n    propertyType &&\n    norm(p.property_type) !== propertyType\n  ) {\n    continue;\n  }\n\n  // BEDROOMS\n  if (\n    bedrooms !== null &&\n    Number(p.bedrooms || 0) !== bedrooms\n  ) {\n    continue;\n  }\n\n  // MIN BUDGET\n  if (\n    budgetMin !== null &&\n    Number(p.price || 0) < budgetMin\n  ) {\n    continue;\n  }\n\n  // MAX BUDGET\n  if (\n    budgetMax !== null &&\n    Number(p.price || 0) > budgetMax\n  ) {\n    continue;\n  }\n\n  // POSSESSION\n  if (\n    possession &&\n    norm(p.possession) !== possession\n  ) {\n    continue;\n  }\n\n  // PARKING\n  if (\n    parkingMin !== null &&\n    Number(p.parking || 0) < parkingMin\n  ) {\n    continue;\n  }\n\n  // FURNISHING\n  if (\n    furnished &&\n    norm(p.furnished_status) !== furnished\n  ) {\n    continue;\n  }\n\n  // CARPET AREA\n  if (\n    minCarpet !== null &&\n    Number(p.carpet_area_sqft || 0) < minCarpet\n  ) {\n    continue;\n  }\n\n  // AMENITIES\n  if (amenities.length) {\n\n    const propertyAmenities =\n      norm(p.amenities)\n        .split(\";\")\n        .map(a => a.trim());\n\n    const hasAllAmenities =\n      amenities.every(a =>\n        propertyAmenities.includes(a)\n      );\n\n    if (!hasAllAmenities) {\n      continue;\n    }\n  }\n\n  // ADD PROPERTY\n  results.push({\n    property_id: p.property_id,\n    project_name: p.project_name,\n    builder: p.builder,\n    property_type: p.property_type,\n    listing_status: p.listing_status,\n    location: p.location,\n    city: p.city,\n    bedrooms: Number(p.bedrooms || 0),\n    bathrooms: Number(p.bathrooms || 0),\n    carpet_area_sqft: Number(p.carpet_area_sqft || 0),\n    price: Number(p.price || 0),\n    possession: p.possession,\n    parking: Number(p.parking || 0),\n    floor: Number(p.floor || 0),\n    total_floors: Number(p.total_floors || 0),\n    amenities: p.amenities || \"\",\n    rera_status: p.rera_status || \"\",\n    furnished_status: p.furnished_status || \"\",\n    last_verified: p.last_verified || null,\n    description: p.description || \"\"\n  });\n}\n\n// ALWAYS RETURN ONE WRAPPED ITEM\n\nreturn [{\n  json: {\n    property_count: results.length,\n    properties: results,\n    no_matches: results.length === 0\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        208
+      ],
+      "id": "091332bd-29db-4e05-b6fb-21e19c22234f",
+      "name": "Apply Property Filters"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// PROPERTY MATCHING ENGINE\n// ============================================================\n\nconst inputItems = $input.all();\n\n// ============================================================\n// HELPERS\n// ============================================================\n\nconst normalize = value =>\n  String(value ?? '')\n    .trim()\n    .toLowerCase();\n\nconst toNumber = value => {\n  if (\n    value === null ||\n    value === undefined ||\n    value === ''\n  ) {\n    return null;\n  }\n\n  const n = Number(value);\n\n  return Number.isFinite(n) ? n : null;\n};\n\n// ============================================================\n// GET BUYER REQUIREMENTS\n// ============================================================\n\nlet req = null;\n\nfor (const item of inputItems) {\n\n  const json = item.json || {};\n\n  if (\n    json.search_requirements &&\n    typeof json.search_requirements === 'object'\n  ) {\n    req = json.search_requirements;\n    break;\n  }\n}\n\nif (!req) {\n  throw new Error(\n    'Buyer requirements are missing.'\n  );\n}\n\n// ============================================================\n// BUYER REQUIREMENTS\n// ============================================================\n\nconst locationReq =\n  normalize(req.location);\n\nconst propertyTypeReq =\n  normalize(req.property_type);\n\nconst bedroomsReq =\n  toNumber(req.bedrooms);\n\nconst budgetMinReq =\n  toNumber(req.budget_min);\n\nconst budgetMaxReq =\n  toNumber(req.budget_max);\n\nconst possessionReq =\n  normalize(req.possession_preference);\n\nconst parkingMinReq =\n  toNumber(req.parking_min);\n\nconst furnishedReq =\n  normalize(req.furnished_status);\n\nconst minimumCarpetReq =\n  toNumber(req.minimum_carpet_area_sqft);\n\nconst amenitiesReq =\n  Array.isArray(req.amenities)\n    ? req.amenities\n        .map(normalize)\n        .filter(Boolean)\n    : [];\n\n// ============================================================\n// EXTRACT ACTUAL PROPERTY OBJECTS\n// ============================================================\n\nconst rawProperties = [];\n\nfunction extractProperties(value) {\n\n  if (!value) {\n    return;\n  }\n\n  // ARRAY\n  if (Array.isArray(value)) {\n\n    for (const item of value) {\n      extractProperties(item);\n    }\n\n    return;\n  }\n\n  // OBJECT\n  if (typeof value === 'object') {\n\n    // REAL PROPERTY\n    if (value.property_id) {\n\n      rawProperties.push(value);\n\n      return;\n    }\n\n    // NESTED PROPERTIES\n    if (Array.isArray(value.properties)) {\n\n      extractProperties(value.properties);\n\n      return;\n    }\n  }\n}\n\n// Search every input coming from Merge\nfor (const item of inputItems) {\n\n  extractProperties(item.json);\n}\n\n// ============================================================\n// DEDUPLICATE\n// ============================================================\n\nconst uniqueProperties = [];\n\nconst seen = new Set();\n\nfor (const property of rawProperties) {\n\n  const id =\n    String(property.property_id);\n\n  if (seen.has(id)) {\n    continue;\n  }\n\n  seen.add(id);\n\n  uniqueProperties.push(property);\n}\n\n// ============================================================\n// NO PROPERTIES\n// ============================================================\n\nif (uniqueProperties.length === 0) {\n\n  return [\n    {\n      json: {\n        property_count: 0,\n        properties: [],\n        no_matches: true,\n        buyer_requirements: req\n      }\n    }\n  ];\n}\n\n// ============================================================\n// CALCULATE SCORE\n// ============================================================\n\nfunction calculateScore(property) {\n\n  const breakdown = {};\n\n  const matchReasons = [];\n\n  let earned = 0;\n\n  let possible = 0;\n\n  const propertyLocation =\n    normalize(property.location);\n\n  const propertyType =\n    normalize(property.property_type);\n\n  const propertyBedrooms =\n    toNumber(property.bedrooms);\n\n  const propertyPrice =\n    toNumber(property.price);\n\n  const propertyPossession =\n    normalize(property.possession);\n\n  const propertyParking =\n    toNumber(property.parking);\n\n  const propertyFurnished =\n    normalize(property.furnished_status);\n\n  const propertyCarpet =\n    toNumber(property.carpet_area_sqft);\n\n  // ==========================================================\n  // LOCATION — 15\n  // ==========================================================\n\n  if (locationReq) {\n\n    possible += 15;\n\n    if (\n      propertyLocation === locationReq\n    ) {\n\n      earned += 15;\n\n      breakdown.location = 15;\n\n      matchReasons.push(\n        'Location matches the buyer requirement.'\n      );\n\n    } else {\n\n      breakdown.location = 0;\n    }\n\n  } else {\n\n    breakdown.location = 0;\n  }\n\n  // ==========================================================\n  // PROPERTY TYPE — 10\n  // ==========================================================\n\n  if (propertyTypeReq) {\n\n    possible += 10;\n\n    if (\n      propertyType === propertyTypeReq\n    ) {\n\n      earned += 10;\n\n      breakdown.property_type = 10;\n\n      matchReasons.push(\n        'Property type matches the buyer requirement.'\n      );\n\n    } else {\n\n      breakdown.property_type = 0;\n    }\n\n  } else {\n\n    breakdown.property_type = 0;\n  }\n\n  // ==========================================================\n  // BEDROOMS — 15\n  // ==========================================================\n\n  if (bedroomsReq !== null) {\n\n    possible += 15;\n\n    if (\n      propertyBedrooms === bedroomsReq\n    ) {\n\n      earned += 15;\n\n      breakdown.bedrooms = 15;\n\n      matchReasons.push(\n        'Bedroom count matches the buyer requirement.'\n      );\n\n    } else {\n\n      breakdown.bedrooms = 0;\n    }\n\n  } else {\n\n    breakdown.bedrooms = 0;\n  }\n\n  // ==========================================================\n  // BUDGET — 25\n  // ==========================================================\n\n  if (\n    budgetMaxReq !== null ||\n    budgetMinReq !== null\n  ) {\n\n    possible += 25;\n\n    let budgetMatches = true;\n\n    if (\n      budgetMaxReq !== null &&\n      (\n        propertyPrice === null ||\n        propertyPrice > budgetMaxReq\n      )\n    ) {\n      budgetMatches = false;\n    }\n\n    if (\n      budgetMinReq !== null &&\n      (\n        propertyPrice === null ||\n        propertyPrice < budgetMinReq\n      )\n    ) {\n      budgetMatches = false;\n    }\n\n    if (budgetMatches) {\n\n      earned += 25;\n\n      breakdown.budget = 25;\n\n      matchReasons.push(\n        'Property price satisfies the buyer budget.'\n      );\n\n    } else {\n\n      breakdown.budget = 0;\n    }\n\n  } else {\n\n    breakdown.budget = 0;\n  }\n\n  // ==========================================================\n  // POSSESSION — 15\n  // ==========================================================\n\n  if (possessionReq) {\n\n    possible += 15;\n\n    if (\n      propertyPossession === possessionReq\n    ) {\n\n      earned += 15;\n\n      breakdown.possession = 15;\n\n      matchReasons.push(\n        'Possession preference matches.'\n      );\n\n    } else {\n\n      breakdown.possession = 0;\n    }\n\n  } else {\n\n    breakdown.possession = 0;\n  }\n\n  // ==========================================================\n  // PARKING — 10\n  // ==========================================================\n\n  if (parkingMinReq !== null) {\n\n    possible += 10;\n\n    if (\n      propertyParking !== null &&\n      propertyParking >= parkingMinReq\n    ) {\n\n      earned += 10;\n\n      breakdown.parking = 10;\n\n      matchReasons.push(\n        'Parking requirement is satisfied.'\n      );\n\n    } else {\n\n      breakdown.parking = 0;\n    }\n\n  } else {\n\n    breakdown.parking = 0;\n  }\n\n  // ==========================================================\n  // FURNISHING — 5\n  // ==========================================================\n\n  if (furnishedReq) {\n\n    possible += 5;\n\n    if (\n      propertyFurnished === furnishedReq\n    ) {\n\n      earned += 5;\n\n      breakdown.furnishing = 5;\n\n      matchReasons.push(\n        'Furnishing preference matches.'\n      );\n\n    } else {\n\n      breakdown.furnishing = 0;\n    }\n\n  } else {\n\n    breakdown.furnishing = 0;\n  }\n\n  // ==========================================================\n  // CARPET AREA — 3\n  // ==========================================================\n\n  if (minimumCarpetReq !== null) {\n\n    possible += 3;\n\n    if (\n      propertyCarpet !== null &&\n      propertyCarpet >= minimumCarpetReq\n    ) {\n\n      earned += 3;\n\n      breakdown.carpet_area = 3;\n\n      matchReasons.push(\n        'Minimum carpet-area requirement is satisfied.'\n      );\n\n    } else {\n\n      breakdown.carpet_area = 0;\n    }\n\n  } else {\n\n    breakdown.carpet_area = 0;\n  }\n\n  // ==========================================================\n  // AMENITIES — 2\n  // ==========================================================\n\n  if (amenitiesReq.length > 0) {\n\n    possible += 2;\n\n    const propertyAmenities =\n      String(property.amenities ?? '')\n        .toLowerCase()\n        .split(';')\n        .map(a => a.trim())\n        .filter(Boolean);\n\n    const matchedAmenities =\n      amenitiesReq.filter(a =>\n        propertyAmenities.includes(a)\n      );\n\n    const amenityScore =\n      Math.round(\n        (\n          matchedAmenities.length /\n          amenitiesReq.length\n        ) * 2\n      );\n\n    earned += amenityScore;\n\n    breakdown.amenities =\n      amenityScore;\n\n    if (amenityScore > 0) {\n\n      matchReasons.push(\n        'Requested amenities are present.'\n      );\n    }\n\n  } else {\n\n    breakdown.amenities = 0;\n  }\n\n  // ==========================================================\n  // NORMALIZED SCORE\n  // ==========================================================\n\n  let score = 0;\n\n  if (possible > 0) {\n\n    score =\n      Math.round(\n        (earned / possible) * 100\n      );\n  }\n\n  // ==========================================================\n  // MATCH LEVEL\n  // ==========================================================\n\n  let matchLevel = 'LOW';\n\n  if (score >= 90) {\n\n    matchLevel = 'EXCELLENT';\n\n  } else if (score >= 80) {\n\n    matchLevel = 'VERY_GOOD';\n\n  } else if (score >= 70) {\n\n    matchLevel = 'GOOD';\n\n  } else if (score >= 60) {\n\n    matchLevel = 'FAIR';\n  }\n\n  // ==========================================================\n  // RETURN PROPERTY\n  // ==========================================================\n\n  return {\n    ...property,\n\n    match_score: score,\n\n    match_level: matchLevel,\n\n    score_breakdown: breakdown,\n\n    match_reasons: matchReasons\n  };\n}\n\n// ============================================================\n// SCORE ALL PROPERTIES\n// ============================================================\n\nconst scoredProperties =\n  uniqueProperties.map(\n    calculateScore\n  );\n\n// ============================================================\n// HARD CONSTRAINT FILTER\n// ============================================================\n\nconst matchedProperties =\n  scoredProperties.filter(property => {\n\n    // LOCATION\n    if (\n      locationReq &&\n      normalize(property.location) !== locationReq\n    ) {\n      return false;\n    }\n\n    // PROPERTY TYPE\n    if (\n      propertyTypeReq &&\n      normalize(property.property_type) !== propertyTypeReq\n    ) {\n      return false;\n    }\n\n    // BEDROOMS\n    if (\n      bedroomsReq !== null &&\n      toNumber(property.bedrooms) !== bedroomsReq\n    ) {\n      return false;\n    }\n\n    // BUDGET MAX\n    if (\n      budgetMaxReq !== null &&\n      (\n        toNumber(property.price) === null ||\n        toNumber(property.price) > budgetMaxReq\n      )\n    ) {\n      return false;\n    }\n\n    // BUDGET MIN\n    if (\n      budgetMinReq !== null &&\n      (\n        toNumber(property.price) === null ||\n        toNumber(property.price) < budgetMinReq\n      )\n    ) {\n      return false;\n    }\n\n    // POSSESSION\n    if (\n      possessionReq &&\n      normalize(property.possession) !== possessionReq\n    ) {\n      return false;\n    }\n\n    // PARKING\n    if (\n      parkingMinReq !== null &&\n      (\n        toNumber(property.parking) === null ||\n        toNumber(property.parking) < parkingMinReq\n      )\n    ) {\n      return false;\n    }\n\n    // FURNISHING\n    if (\n      furnishedReq &&\n      normalize(property.furnished_status) !== furnishedReq\n    ) {\n      return false;\n    }\n\n    // CARPET AREA\n    if (\n      minimumCarpetReq !== null &&\n      (\n        toNumber(property.carpet_area_sqft) === null ||\n        toNumber(property.carpet_area_sqft) < minimumCarpetReq\n      )\n    ) {\n      return false;\n    }\n\n    return true;\n  });\n\n\n// ============================================================\n// SORT MATCHES\n// ============================================================\n\nmatchedProperties.sort(\n  (a, b) =>\n    Number(b.match_score ?? -1) -\n    Number(a.match_score ?? -1)\n);\n\n\n// ============================================================\n// FIND NEAR MATCHES / TRADEOFFS\n// ============================================================\n\nconst nearMatches = [];\n\nfor (const property of scoredProperties) {\n\n  let failedRequirements = [];\n\n  // Ignore properties that don't match the basic search\n  // identity. We only want useful alternatives.\n\n  if (\n    locationReq &&\n    normalize(property.location) !== locationReq\n  ) {\n    continue;\n  }\n\n  if (\n    propertyTypeReq &&\n    normalize(property.property_type) !== propertyTypeReq\n  ) {\n    continue;\n  }\n\n  if (\n    bedroomsReq !== null &&\n    toNumber(property.bedrooms) !== bedroomsReq\n  ) {\n    continue;\n  }\n\n\n  // ----------------------------------------------------------\n  // BUDGET\n  // ----------------------------------------------------------\n\n  const price = toNumber(property.price);\n\n  if (\n    budgetMaxReq !== null &&\n    (\n      price === null ||\n      price > budgetMaxReq\n    )\n  ) {\n\n    if (price !== null) {\n\n      const difference = price - budgetMaxReq;\n\n      failedRequirements.push({\n        type: 'budget',\n        difference,\n        message:\n          `₹${(difference / 100000).toFixed(2)} lakh over the maximum budget.`\n      });\n\n    } else {\n\n      failedRequirements.push({\n        type: 'budget',\n        difference: Infinity,\n        message:\n          'Property price is unavailable.'\n      });\n    }\n  }\n\n\n  if (\n    budgetMinReq !== null &&\n    (\n      price === null ||\n      price < budgetMinReq\n    )\n  ) {\n\n    if (price !== null) {\n\n      const difference = budgetMinReq - price;\n\n      failedRequirements.push({\n        type: 'budget',\n        difference,\n        message:\n          `₹${(difference / 100000).toFixed(2)} lakh below the minimum budget.`\n      });\n\n    } else {\n\n      failedRequirements.push({\n        type: 'budget',\n        difference: Infinity,\n        message:\n          'Property price is unavailable.'\n      });\n    }\n  }\n\n\n  // ----------------------------------------------------------\n  // POSSESSION\n  // ----------------------------------------------------------\n\n  if (\n    possessionReq &&\n    normalize(property.possession) !== possessionReq\n  ) {\n\n    failedRequirements.push({\n      type: 'possession',\n      difference: 1,\n      message:\n        `Possession is ${property.possession}, not ${req.possession_preference}.`\n    });\n  }\n\n\n  // ----------------------------------------------------------\n  // PARKING\n  // ----------------------------------------------------------\n\n  const parking = toNumber(property.parking);\n\n  if (\n    parkingMinReq !== null &&\n    (\n      parking === null ||\n      parking < parkingMinReq\n    )\n  ) {\n\n    const difference =\n      parking === null\n        ? Infinity\n        : parkingMinReq - parking;\n\n    failedRequirements.push({\n      type: 'parking',\n      difference,\n      message:\n        parking === null\n          ? 'Parking information is unavailable.'\n          : `${difference} fewer parking space(s) than required.`\n    });\n  }\n\n\n  // ----------------------------------------------------------\n  // FURNISHING\n  // ----------------------------------------------------------\n\n  if (\n    furnishedReq &&\n    normalize(property.furnished_status) !== furnishedReq\n  ) {\n\n    failedRequirements.push({\n      type: 'furnishing',\n      difference: 1,\n      message:\n        `Furnishing is ${property.furnished_status}, not ${req.furnished_status}.`\n    });\n  }\n\n\n  // ----------------------------------------------------------\n  // CARPET AREA\n  // ----------------------------------------------------------\n\n  const carpetArea =\n    toNumber(property.carpet_area_sqft);\n\n  if (\n    minimumCarpetReq !== null &&\n    (\n      carpetArea === null ||\n      carpetArea < minimumCarpetReq\n    )\n  ) {\n\n    const difference =\n      carpetArea === null\n        ? Infinity\n        : minimumCarpetReq - carpetArea;\n\n    failedRequirements.push({\n      type: 'carpet_area',\n      difference,\n      message:\n        carpetArea === null\n          ? 'Carpet area information is unavailable.'\n          : `${difference} sqft below the minimum carpet-area requirement.`\n    });\n  }\n\n\n  // ----------------------------------------------------------\n  // ONLY KEEP ACTUAL NEAR MATCHES\n  // ----------------------------------------------------------\n\n  if (failedRequirements.length > 0) {\n\n    nearMatches.push({\n      property,\n      failedRequirements,\n      failureCount: failedRequirements.length,\n      score: Number(property.match_score ?? 0)\n    });\n  }\n}\n\n\n// ============================================================\n// SORT NEAR MATCHES\n// ============================================================\n\nnearMatches.sort((a, b) => {\n\n  // First prefer fewer failed requirements\n  if (a.failureCount !== b.failureCount) {\n    return a.failureCount - b.failureCount;\n  }\n\n  // Then prefer higher match score\n  return b.score - a.score;\n});\n\n\n// Only expose the best few alternatives\nconst bestNearMatches =\n  nearMatches.slice(0, 5);\n\n\n// ============================================================\n// BUILD TRADEOFFS\n// ============================================================\n\nconst tradeoffs = [];\n\nfor (const item of bestNearMatches) {\n\n  const property = item.property;\n\n  const failures =\n    item.failedRequirements\n      .map(f => f.message)\n      .join(' ');\n\n  tradeoffs.push(\n    `${property.project_name} (${property.property_id}) is a near match but has these tradeoff(s): ${failures}`\n  );\n}\n\n\n// ============================================================\n// BUILD NEXT STEPS\n// ============================================================\n\nconst nextSteps = [];\n\nif (matchedProperties.length === 0) {\n\n  const failedTypes =\n    new Set(\n      bestNearMatches.flatMap(item =>\n        item.failedRequirements.map(f => f.type)\n      )\n    );\n\n\n  if (failedTypes.has('budget')) {\n\n    nextSteps.push(\n      'Consider increasing the maximum budget to access closer matches.'\n    );\n  }\n\n\n  if (failedTypes.has('carpet_area')) {\n\n    nextSteps.push(\n      'Consider reducing the minimum carpet-area requirement.'\n    );\n  }\n\n\n  if (failedTypes.has('furnishing')) {\n\n    nextSteps.push(\n      'Consider allowing other furnishing statuses.'\n    );\n  }\n\n\n  if (failedTypes.has('parking')) {\n\n    nextSteps.push(\n      'Consider reducing the minimum parking requirement.'\n    );\n  }\n\n\n  if (failedTypes.has('possession')) {\n\n    nextSteps.push(\n      'Consider allowing other possession statuses.'\n    );\n  }\n}\n\n\n// ============================================================\n// VERIFICATION NOTES\n// ============================================================\n\nconst verificationNotes = [];\n\nif (matchedProperties.length > 0) {\n\n  verificationNotes.push(\n    'Property details are taken from the verified property dataset.'\n  );\n\n  verificationNotes.push(\n    'Match scores are calculated by the deterministic Property Matching Engine.'\n  );\n\n  verificationNotes.push(\n    'Availability should be confirmed with the seller or agent before proceeding.'\n  );\n\n} else if (bestNearMatches.length > 0) {\n\n  verificationNotes.push(\n    'No property satisfies all mandatory buyer requirements simultaneously.'\n  );\n\n  verificationNotes.push(\n    'Near matches are shown only to explain possible requirement tradeoffs.'\n  );\n}\n\n\n// ============================================================\n// FINAL OUTPUT\n// ============================================================\n\nconst hasMatches = matchedProperties.length > 0;\n\nreturn [\n  {\n    json: {\n      property_count: matchedProperties.length,\n\n      properties: matchedProperties,\n\n      no_matches: !hasMatches,\n\n      buyer_requirements: req,\n\n      tradeoffs: hasMatches\n        ? []\n        : tradeoffs,\n\n      verification_notes: hasMatches\n        ? [\n            'Property details are taken from the verified property dataset.',\n            'Match scores are calculated by the deterministic Property Matching Engine.',\n            'Availability should be confirmed with the seller or agent before proceeding.'\n          ]\n        : (\n            verificationNotes.length > 0\n              ? verificationNotes\n              : [\n                  'No property satisfies all mandatory buyer requirements simultaneously.',\n                  'Near matches are shown only to explain possible requirement tradeoffs.'\n                ]\n          ),\n\n      next_steps: hasMatches\n        ? []\n        : (\n            nextSteps.length > 0\n              ? nextSteps\n              : [\n                  'Review the near-match tradeoffs.',\n                  'Consider relaxing one or more mandatory requirements.'\n                ]\n          )\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1472,
+        208
+      ],
+      "id": "d1c984f6-7c98-4e2d-b4c5-e5c03ca25e3f",
+      "name": "Property Matching Engine"
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputItems = $input.all();\n\nconst properties = [];\n\nfor (const item of inputItems) {\n  const data = item.json || {};\n\n  if (Array.isArray(data.properties)) {\n    for (const property of data.properties) {\n      if (property && property.property_id) {\n        properties.push(property);\n      }\n    }\n  } else if (data.property_id) {\n    properties.push(data);\n  }\n}\n\n// ============================================================\n// DEDUPLICATE\n// ============================================================\n\nconst seen = new Set();\n\nconst uniqueProperties = properties.filter(property => {\n  const id = String(property.property_id);\n\n  if (seen.has(id)) {\n    return false;\n  }\n\n  seen.add(id);\n  return true;\n});\n\n// ============================================================\n// SORT BY MATCH SCORE — HIGHEST FIRST\n// ============================================================\n\nuniqueProperties.sort((a, b) => {\n  const scoreA = Number(a.match_score ?? -1);\n  const scoreB = Number(b.match_score ?? -1);\n\n  return scoreB - scoreA;\n});\n\n// ============================================================\n// PRESERVE OTHER DATA\n// ============================================================\n\nconst source = inputItems[0]?.json || {};\n\nreturn [\n  {\n    json: {\n      ...source,\n\n      property_count: uniqueProperties.length,\n\n      properties: uniqueProperties,\n\n      no_matches: uniqueProperties.length === 0\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1648,
+        208
+      ],
+      "id": "1f8316bf-6270-4004-923c-95092c9e3b09",
+      "name": "Sort Properties By Match"
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputItems = $input.all();\n\nconst properties = [];\n\nlet buyerRequirements = null;\nlet tradeoffs = [];\nlet verificationNotes = [];\nlet nextSteps = [];\n\n// ============================================================\n// COLLECT INPUT\n// ============================================================\n\nfor (const item of inputItems) {\n\n  const data = item.json || {};\n\n  // Preserve buyer requirements\n  if (data.buyer_requirements) {\n    buyerRequirements = data.buyer_requirements;\n  }\n\n  // Preserve tradeoffs\n  if (Array.isArray(data.tradeoffs)) {\n    tradeoffs.push(...data.tradeoffs);\n  }\n\n  // Preserve verification notes\n  if (Array.isArray(data.verification_notes)) {\n    verificationNotes.push(...data.verification_notes);\n  }\n\n  // Preserve next steps\n  if (Array.isArray(data.next_steps)) {\n    nextSteps.push(...data.next_steps);\n  }\n\n  // ==========================================================\n  // INDIVIDUAL PROPERTY\n  // ==========================================================\n\n  if (data.property_id) {\n\n    properties.push({\n      property_id: data.property_id,\n      project_name: data.project_name,\n      builder: data.builder,\n      property_type: data.property_type,\n      listing_status: data.listing_status,\n      location: data.location,\n      city: data.city,\n      bedrooms: data.bedrooms,\n      bathrooms: data.bathrooms,\n      carpet_area_sqft: data.carpet_area_sqft,\n      price: data.price,\n      possession: data.possession,\n      parking: data.parking,\n      floor: data.floor,\n      total_floors: data.total_floors,\n      amenities: data.amenities,\n      rera_status: data.rera_status,\n      furnished_status: data.furnished_status,\n      last_verified: data.last_verified,\n      description: data.description,\n\n      // Deterministic scoring data\n      match_score: data.match_score,\n      match_level: data.match_level,\n      score_breakdown: data.score_breakdown,\n      match_reasons: data.match_reasons\n    });\n\n    continue;\n  }\n\n  // ==========================================================\n  // PROPERTIES ARRAY\n  // ==========================================================\n\n  if (Array.isArray(data.properties)) {\n\n    for (const p of data.properties) {\n\n      if (!p || !p.property_id) {\n        continue;\n      }\n\n      properties.push({\n        property_id: p.property_id,\n        project_name: p.project_name,\n        builder: p.builder,\n        property_type: p.property_type,\n        listing_status: p.listing_status,\n        location: p.location,\n        city: p.city,\n        bedrooms: p.bedrooms,\n        bathrooms: p.bathrooms,\n        carpet_area_sqft: p.carpet_area_sqft,\n        price: p.price,\n        possession: p.possession,\n        parking: p.parking,\n        floor: p.floor,\n        total_floors: p.total_floors,\n        amenities: p.amenities,\n        rera_status: p.rera_status,\n        furnished_status: p.furnished_status,\n        last_verified: p.last_verified,\n        description: p.description,\n\n        // Deterministic scoring data\n        match_score: p.match_score,\n        match_level: p.match_level,\n        score_breakdown: p.score_breakdown,\n        match_reasons: p.match_reasons\n      });\n    }\n  }\n}\n\n// ============================================================\n// DEDUPLICATE\n// ============================================================\n\nconst uniqueProperties = [];\nconst seen = new Set();\n\nfor (const property of properties) {\n\n  const id = String(property.property_id);\n\n  if (seen.has(id)) {\n    continue;\n  }\n\n  seen.add(id);\n  uniqueProperties.push(property);\n}\n\n// ============================================================\n// SORT BY AUTHORITATIVE MATCH SCORE\n// ============================================================\n\nuniqueProperties.sort((a, b) => {\n\n  const scoreA =\n    Number(a.match_score ?? -1);\n\n  const scoreB =\n    Number(b.match_score ?? -1);\n\n  return scoreB - scoreA;\n});\n\n// ============================================================\n// REMOVE DUPLICATE SUPPORTING INFORMATION\n// ============================================================\n\ntradeoffs = [...new Set(tradeoffs)];\n\nverificationNotes =\n  [...new Set(verificationNotes)];\n\nnextSteps =\n  [...new Set(nextSteps)];\n\n// ============================================================\n// NO MATCH\n// ============================================================\n\nconst noMatches =\n  uniqueProperties.length === 0;\n\n// ============================================================\n// OUTPUT\n// ============================================================\n\nreturn [\n  {\n    json: {\n\n      property_count:\n        uniqueProperties.length,\n\n      properties:\n        uniqueProperties,\n\n      no_matches:\n        noMatches,\n\n      buyer_requirements:\n        buyerRequirements,\n\n      tradeoffs,\n\n      verification_notes:\n        verificationNotes,\n\n      next_steps:\n        nextSteps\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1936,
+        32
+      ],
+      "id": "9eedfa47-6947-4e0f-8c46-ce5581b2e98d",
+      "name": "Prepare Properties For AI"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Buyer request:\n\n{{ $('Tool Input — Search Properties').first().json.query }}\n\nBuyer requirements:\n\n{{ JSON.stringify($('Validate Property Search').first().json.search_requirements) }}\n\nProperty count:\n\n{{ $json.property_count }}\n\nNo matches:\n\n{{ $json.no_matches }}\n\nVerified property matches:\n\n{{ JSON.stringify($json.properties) }}\n\nAnalyze ONLY the supplied verified properties.\n\nNever invent properties, prices, availability, scores, or attributes.\n\nThe supplied match_score is authoritative.\nDo not calculate, modify, round, estimate, or create match_score.\n\nIf property_count is 0 OR no_matches is true OR properties is empty, return exactly:\n\n{\n  \"status\": \"no_match\",\n  \"summary\": \"No verified properties match the buyer requirements.\",\n  \"best_match\": null,\n  \"recommended_properties\": [],\n  \"tradeoffs\": [],\n  \"verification_notes\": [],\n  \"next_steps\": []\n}\n\nOtherwise return exactly:\n\n{\n  \"status\": \"success\",\n  \"summary\": \"short summary\",\n  \"best_match\": {\n    \"property_id\": \"ID\",\n    \"project_name\": \"NAME\",\n    \"reason\": \"reason\"\n  },\n  \"recommended_properties\": [\n    {\n      \"property_id\": \"ID\",\n      \"project_name\": \"NAME\",\n      \"match_score\": null,\n      \"reason\": \"reason\"\n    }\n  ],\n  \"tradeoffs\": [],\n  \"verification_notes\": [],\n  \"next_steps\": []\n}\n\nFor best_match, select the property with the highest supplied match_score.\n\nIf multiple properties have the same highest match_score, select the first supplied property.\n\nFor recommended_properties, include only properties supplied in Verified property matches.\n\nCopy match_score exactly from the supplied property.\n\nIf supplied match_score is null, return null.\n\nDo not add any other property fields.\n\nReturn ONLY valid JSON.\nDo not use Markdown.\nDo not use code fences.\nDo not output explanations outside the JSON.",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are BUYER INTELLIGENCE for RESTATE AI.  Analyze ONLY the data supplied in this prompt.  The property matching workflow is deterministic. Never invent, modify, calculate, estimate, or round property data or match scores.  The supplied match_score is authoritative.  BUYER REQUEST: {{ $('Tool Input — Search Properties').first().json.query }}  BUYER REQUIREMENTS: {{ JSON.stringify($json.buyer_requirements || $('Validate Property Search').first().json.search_requirements || {}) }}  PROPERTY COUNT: {{ $json.property_count }}  NO MATCHES: {{ $json.no_matches }}  VERIFIED PROPERTIES: {{ JSON.stringify($json.properties || []) }}  TRADEOFFS: {{ JSON.stringify($json.tradeoffs || []) }}  VERIFICATION NOTES: {{ JSON.stringify($json.verification_notes || []) }}  NEXT STEPS: {{ JSON.stringify($json.next_steps || []) }}   IMPORTANT RULES:  1. Analyze ONLY supplied data. 2. Never invent properties. 3. Never invent prices, areas, scores, availability, amenities, or attributes. 4. Never calculate or modify match_score. 5. Copy match_score exactly from the supplied property. 6. Treat match_score as authoritative. 7. If multiple properties have the highest score, select the FIRST supplied property. 8. Only recommend properties present in VERIFIED PROPERTIES. 9. Do not treat tradeoff text as a verified property. 10. RERA status is supplied data and is not independently verified. 11. Availability depends on last_verified. 12. Return ONLY valid JSON. 13. Do not use Markdown. 14. Do not use code fences.   IF NO VERIFIED MATCHES EXIST:  If property_count is 0 OR no_matches is true OR properties is empty, return:  {   \"status\": \"no_match\",   \"summary\": \"No verified properties match the buyer requirements.\",   \"best_match\": null,   \"recommended_properties\": [],   \"tradeoffs\": {{ JSON.stringify($json.tradeoffs || []) }},   \"verification_notes\": {{ JSON.stringify($json.verification_notes || []) }},   \"next_steps\": {{ JSON.stringify($json.next_steps || []) }} }   IF VERIFIED MATCHES EXIST:  Return:  {   \"status\": \"success\",   \"summary\": \"short factual summary\",   \"best_match\": {     \"property_id\": \"ID\",     \"project_name\": \"NAME\",     \"match_score\": 100,     \"match_level\": \"EXCELLENT\",     \"reason\": \"reason based only on supplied match_reasons\"   },   \"recommended_properties\": [     {       \"property_id\": \"ID\",       \"project_name\": \"NAME\",       \"match_score\": 100,       \"match_level\": \"EXCELLENT\",       \"reason\": \"reason based only on supplied match_reasons\"     }   ],   \"tradeoffs\": [],   \"verification_notes\": [],   \"next_steps\": [] }  For best_match: - Select the highest supplied match_score. - If tied, select the first supplied property.  For recommended_properties: - Include only supplied verified properties. - Preserve their supplied match_score exactly. - Do not create scores. - Do not add properties."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2560,
+        288
+      ],
+      "id": "afdc77d8-18f4-4777-a114-a59c0b641619",
+      "name": "BUYER INTELLIGENCE"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// FINAL BUYER RESPONSE\n// Normalizes the output from BUYER INTELLIGENCE / AI node\n// ============================================================\n\nconst input = $input.first().json || {};\n\n// ------------------------------------------------------------\n// SAFE HELPERS\n// ------------------------------------------------------------\n\nconst asArray = value =>\n  Array.isArray(value) ? value : [];\n\nconst isNonEmptyArray = value =>\n  Array.isArray(value) && value.length > 0;\n\n// ------------------------------------------------------------\n// GET AI RESPONSE\n// ------------------------------------------------------------\n\nlet aiText = '';\n\nif (typeof input.text === 'string') {\n  aiText = input.text;\n} else if (typeof input.output === 'string') {\n  aiText = input.output;\n} else if (typeof input.response === 'string') {\n  aiText = input.response;\n} else if (typeof input.content === 'string') {\n  aiText = input.content;\n}\n\n// ------------------------------------------------------------\n// PARSE AI JSON\n// ------------------------------------------------------------\n\nlet aiData = {};\n\nif (aiText.trim()) {\n\n  try {\n\n    aiData = JSON.parse(aiText);\n\n  } catch (error) {\n\n    const cleaned = aiText\n      .replace(/```json/gi, '')\n      .replace(/```/g, '')\n      .trim();\n\n    try {\n\n      aiData = JSON.parse(cleaned);\n\n    } catch (error2) {\n\n      const match =\n        cleaned.match(/\\{[\\s\\S]*\\}/);\n\n      if (match) {\n\n        try {\n          aiData = JSON.parse(match[0]);\n        } catch (error3) {\n          aiData = {};\n        }\n\n      }\n    }\n  }\n}\n\n// ------------------------------------------------------------\n// DETERMINE WHETHER THIS IS A NO-MATCH RESULT\n// ------------------------------------------------------------\n\n// Explicit status from AI\nconst aiNoMatch =\n  aiData.status === 'no_match';\n\n// No-match information from upstream\nconst upstreamNoMatch =\n  input.no_matches === true ||\n  input.property_count === 0;\n\n// Empty AI recommendations\nconst aiHasNoProperties =\n  !isNonEmptyArray(aiData.recommended_properties) &&\n  !aiData.best_match;\n\n// Final status\nconst isNoMatch =\n  aiNoMatch ||\n  upstreamNoMatch ||\n  (\n    !aiText.trim() &&\n    aiHasNoProperties\n  );\n\n// ------------------------------------------------------------\n// NO MATCH\n// ------------------------------------------------------------\n\nif (isNoMatch) {\n\n  return [\n    {\n      json: {\n\n        status: 'no_match',\n\n        summary:\n          aiData.summary ||\n          input.summary ||\n          'No verified properties match the buyer requirements.',\n\n        best_match: null,\n\n        recommended_properties: [],\n\n        tradeoffs:\n          isNonEmptyArray(aiData.tradeoffs)\n            ? aiData.tradeoffs\n            : asArray(input.tradeoffs),\n\n        verification_notes:\n          isNonEmptyArray(aiData.verification_notes)\n            ? aiData.verification_notes\n            : asArray(input.verification_notes),\n\n        next_steps:\n          isNonEmptyArray(aiData.next_steps)\n            ? aiData.next_steps\n            : asArray(input.next_steps),\n\n        buyer_requirements:\n          input.buyer_requirements ??\n          aiData.buyer_requirements ??\n          null,\n\n        property_count:\n          input.property_count ?? 0,\n\n        no_matches: true\n\n      }\n    }\n  ];\n}\n\n// ------------------------------------------------------------\n// SUCCESS\n// ------------------------------------------------------------\n\nreturn [\n  {\n    json: {\n\n      status: 'success',\n\n      summary:\n        aiData.summary ||\n        input.summary ||\n        'Verified properties matching the buyer requirements were found.',\n\n      best_match:\n        aiData.best_match ??\n        input.best_match ??\n        null,\n\n      recommended_properties:\n        asArray(\n          aiData.recommended_properties ??\n          input.recommended_properties\n        ),\n\n      tradeoffs:\n        asArray(\n          aiData.tradeoffs ??\n          input.tradeoffs\n        ),\n\n      verification_notes:\n        asArray(\n          aiData.verification_notes ??\n          input.verification_notes\n        ),\n\n      next_steps:\n        asArray(\n          aiData.next_steps ??\n          input.next_steps\n        ),\n\n      buyer_requirements:\n        input.buyer_requirements ??\n        aiData.buyer_requirements ??\n        null,\n\n      property_count:\n        input.property_count ??\n        (\n          Array.isArray(aiData.recommended_properties)\n            ? aiData.recommended_properties.length\n            : 0\n        ),\n\n      no_matches: false\n\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2304,
+        560
+      ],
+      "id": "007ecf68-b2e2-4465-adc2-96b5a3ce8987",
+      "name": "Parse Buyer Intelligence"
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputItems = $input.all();\n\nconst properties = [];\n\nlet buyerRequirements = null;\nlet tradeoffs = [];\nlet verificationNotes = [];\nlet nextSteps = [];\n\n// ============================================================\n// COLLECT INPUT\n// ============================================================\n\nfor (const item of inputItems) {\n\n  const data = item.json || {};\n\n  // Preserve buyer requirements\n  if (data.buyer_requirements) {\n    buyerRequirements = data.buyer_requirements;\n  }\n\n  // Preserve tradeoffs\n  if (Array.isArray(data.tradeoffs)) {\n    tradeoffs.push(...data.tradeoffs);\n  }\n\n  // Preserve verification notes\n  if (Array.isArray(data.verification_notes)) {\n    verificationNotes.push(...data.verification_notes);\n  }\n\n  // Preserve next steps\n  if (Array.isArray(data.next_steps)) {\n    nextSteps.push(...data.next_steps);\n  }\n\n  // ==========================================================\n  // PACKAGED PROPERTIES\n  // ==========================================================\n\n  if (Array.isArray(data.properties)) {\n\n    for (const p of data.properties) {\n\n      if (!p || !p.property_id) {\n        continue;\n      }\n\n      properties.push({\n        property_id: p.property_id,\n        project_name: p.project_name,\n        builder: p.builder,\n        property_type: p.property_type,\n        listing_status: p.listing_status,\n        location: p.location,\n        city: p.city,\n        bedrooms: p.bedrooms,\n        bathrooms: p.bathrooms,\n        carpet_area_sqft: p.carpet_area_sqft,\n        price: p.price,\n        possession: p.possession,\n        parking: p.parking,\n        floor: p.floor,\n        total_floors: p.total_floors,\n        amenities: p.amenities,\n        rera_status: p.rera_status,\n        furnished_status: p.furnished_status,\n        last_verified: p.last_verified,\n        description: p.description,\n\n        // ======================================================\n        // FREEZE — DO NOT RECALCULATE THESE\n        // ======================================================\n\n        match_score:\n          p.match_score !== null &&\n          p.match_score !== undefined\n            ? Number(p.match_score)\n            : null,\n\n        match_level:\n          p.match_level ?? null,\n\n        score_breakdown:\n          p.score_breakdown ?? null,\n\n        match_reasons:\n          Array.isArray(p.match_reasons)\n            ? [...p.match_reasons]\n            : []\n      });\n    }\n  }\n\n  // ==========================================================\n  // INDIVIDUAL PROPERTY\n  // ==========================================================\n\n  else if (data.property_id) {\n\n    properties.push({\n      property_id: data.property_id,\n      project_name: data.project_name,\n      builder: data.builder,\n      property_type: data.property_type,\n      listing_status: data.listing_status,\n      location: data.location,\n      city: data.city,\n      bedrooms: data.bedrooms,\n      bathrooms: data.bathrooms,\n      carpet_area_sqft: data.carpet_area_sqft,\n      price: data.price,\n      possession: data.possession,\n      parking: data.parking,\n      floor: data.floor,\n      total_floors: data.total_floors,\n      amenities: data.amenities,\n      rera_status: data.rera_status,\n      furnished_status: data.furnished_status,\n      last_verified: data.last_verified,\n      description: data.description,\n\n      // FREEZE SCORE\n      match_score:\n        data.match_score !== null &&\n        data.match_score !== undefined\n          ? Number(data.match_score)\n          : null,\n\n      match_level:\n        data.match_level ?? null,\n\n      score_breakdown:\n        data.score_breakdown ?? null,\n\n      match_reasons:\n        Array.isArray(data.match_reasons)\n          ? [...data.match_reasons]\n          : []\n    });\n  }\n}\n\n// ============================================================\n// DEDUPLICATE\n// ============================================================\n\nconst uniqueProperties = [];\n\nconst seen = new Set();\n\nfor (const property of properties) {\n\n  const id = String(property.property_id);\n\n  if (seen.has(id)) {\n    continue;\n  }\n\n  seen.add(id);\n  uniqueProperties.push(property);\n}\n\n// ============================================================\n// SORT — SCORE IS ALREADY AUTHORITATIVE\n// ============================================================\n\nuniqueProperties.sort((a, b) => {\n\n  const scoreA =\n    a.match_score === null\n      ? -1\n      : Number(a.match_score);\n\n  const scoreB =\n    b.match_score === null\n      ? -1\n      : Number(b.match_score);\n\n  return scoreB - scoreA;\n});\n\n// ============================================================\n// DEDUPLICATE SUPPORTING DATA\n// ============================================================\n\ntradeoffs = [...new Set(tradeoffs)];\n\nverificationNotes =\n  [...new Set(verificationNotes)];\n\nnextSteps =\n  [...new Set(nextSteps)];\n\n// ============================================================\n// NO MATCH\n// ============================================================\n\nconst noMatches =\n  uniqueProperties.length === 0;\n\n// ============================================================\n// FINAL OUTPUT\n// ============================================================\n\nreturn [\n  {\n    json: {\n\n      // Exact verified properties\n      property_count:\n        uniqueProperties.length,\n\n      properties:\n        uniqueProperties,\n\n      no_matches:\n        noMatches,\n\n      // Buyer context\n      buyer_requirements:\n        buyerRequirements,\n\n      // NO MATCH context\n      tradeoffs,\n\n      verification_notes:\n        verificationNotes,\n\n      next_steps:\n        nextSteps\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2128,
+        32
+      ],
+      "id": "d8693fcf-a795-4724-a142-458b9a2295cd",
+      "name": "Freeze Property Scores"
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $json;\n\n// ============================================================\n// EXTRACT PARKING REQUIREMENT\n// ============================================================\n\nlet parkingMin = req.parking_min ?? null;\n\n// Try to extract parking from the original buyer text\nif (parkingMin === null) {\n\n  const text = [\n    req.text,\n    req.query,\n    req.message,\n    req.user_message,\n    req.input\n  ]\n    .filter(v => typeof v === 'string')\n    .join(' ');\n\n  const match = text.match(\n    /(\\d+)\\s*(?:parking|parkings|car\\s*parking|car\\s*parkings)/i\n  );\n\n  if (match) {\n    parkingMin = Number(match[1]);\n  }\n}\n\n// ============================================================\n// OUTPUT\n// ============================================================\n\nreturn [\n  {\n    json: {\n      search_requirements: {\n        location:\n          req.location ?? null,\n\n        property_type:\n          req.property_type ?? null,\n\n        bedrooms:\n          req.bedrooms ?? null,\n\n        budget_min:\n          req.budget_min ?? null,\n\n        budget_max:\n          req.budget_max ?? null,\n\n        possession_preference:\n          req.possession_preference ?? null,\n\n        parking_min:\n          parkingMin,\n\n        furnished_status:\n          req.furnished_status ?? null,\n\n        minimum_carpet_area_sqft:\n          req.minimum_carpet_area_sqft ?? null,\n\n        amenities:\n          Array.isArray(req.amenities)\n            ? req.amenities\n            : [],\n\n        purpose:\n          req.purpose ?? null\n      }\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        352,
+        0
+      ],
+      "id": "142fe1cf-9de4-4bb3-a204-ec08202869a4",
+      "name": "Prepare Property Search Context"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\n\n// ============================================================\n// SOURCE TEXT\n// ============================================================\n\nconst text = [\n  input.text,\n  input.query,\n  input.message,\n  input.user_message,\n  input.input\n]\n  .filter(v => typeof v === 'string')\n  .join(' ');\n\n// ============================================================\n// EXTRACT PARKING REQUIREMENT\n// ============================================================\n\nlet parkingMin = input.parking_min ?? null;\n\nif (parkingMin === null) {\n  const match = text.match(\n    /(\\d+)\\s*(?:parking|parkings|car\\s*parking|car\\s*parkings)/i\n  );\n\n  if (match) {\n    parkingMin = Number(match[1]);\n  }\n}\n\n// ============================================================\n// EXTRACT FURNISHING REQUIREMENT\n// ============================================================\n\nlet furnishedStatus = input.furnished_status ?? null;\n\nif (!furnishedStatus) {\n\n  if (/fully\\s*furnished|fully-furnished/i.test(text)) {\n    furnishedStatus = 'FULLY_FURNISHED';\n  } else if (/semi\\s*furnished|semi-furnished/i.test(text)) {\n    furnishedStatus = 'SEMI_FURNISHED';\n  } else if (/unfurnished|un-furnished|not\\s*furnished/i.test(text)) {\n    furnishedStatus = 'UNFURNISHED';\n  }\n}\n\n// ============================================================\n// EXTRACT MINIMUM CARPET AREA\n// ============================================================\n\nlet minimumCarpetArea =\n  input.minimum_carpet_area_sqft ?? null;\n\nif (minimumCarpetArea === null) {\n\n  const match = text.match(\n    /(?:at\\s*least|minimum|min\\.?|above|over|more\\s*than)?\\s*(\\d[\\d,]*)\\s*(?:sq\\.?\\s*ft\\.?|sqft|square\\s*feet)\\s*(?:carpet\\s*area)?/i\n  );\n\n  if (match) {\n    minimumCarpetArea = Number(\n      match[1].replace(/,/g, '')\n    );\n  }\n}\n\n// ============================================================\n// OUTPUT\n// ============================================================\n\nreturn [\n  {\n    json: {\n      location:\n        input.location ?? null,\n\n      property_type:\n        input.property_type ?? null,\n\n      bedrooms:\n        input.bedrooms ?? null,\n\n      budget_min:\n        input.budget_min ?? null,\n\n      budget_max:\n        input.budget_max ?? null,\n\n      possession_preference:\n        input.possession_preference ?? null,\n\n      parking_min:\n        parkingMin,\n\n      furnished_status:\n        furnishedStatus,\n\n      minimum_carpet_area_sqft:\n        minimumCarpetArea,\n\n      amenities:\n        Array.isArray(input.amenities)\n          ? input.amenities\n          : [],\n\n      purpose:\n        input.purpose ?? null\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        0
+      ],
+      "id": "ff075e14-1ba9-45ea-8c67-cebdbc01be02",
+      "name": "Get Search Parameters"
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputItems = $input.all();\n\nconst properties = [];\n\nlet buyerRequirements = null;\nlet tradeoffs = [];\nlet verificationNotes = [];\nlet nextSteps = [];\n\n// ============================================================\n// COLLECT INPUT\n// ============================================================\n\nfor (const item of inputItems) {\n\n  const data = item.json || {};\n\n  // Preserve buyer requirements\n  if (data.buyer_requirements) {\n    buyerRequirements = data.buyer_requirements;\n  }\n\n  // Preserve no-match context\n  if (Array.isArray(data.tradeoffs)) {\n    tradeoffs.push(...data.tradeoffs);\n  }\n\n  if (Array.isArray(data.verification_notes)) {\n    verificationNotes.push(...data.verification_notes);\n  }\n\n  if (Array.isArray(data.next_steps)) {\n    nextSteps.push(...data.next_steps);\n  }\n\n  // ==========================================================\n  // PACKAGED PROPERTIES\n  // ==========================================================\n\n  if (Array.isArray(data.properties)) {\n\n    for (const p of data.properties) {\n\n      if (!p || !p.property_id) {\n        continue;\n      }\n\n      properties.push({\n        property_id: p.property_id,\n        project_name: p.project_name,\n        builder: p.builder,\n        property_type: p.property_type,\n        listing_status: p.listing_status,\n        location: p.location,\n        city: p.city,\n        bedrooms: p.bedrooms,\n        bathrooms: p.bathrooms,\n        carpet_area_sqft: p.carpet_area_sqft,\n        price: p.price,\n        possession: p.possession,\n        parking: p.parking,\n        floor: p.floor,\n        total_floors: p.total_floors,\n        amenities: p.amenities,\n        rera_status: p.rera_status,\n        furnished_status: p.furnished_status,\n        last_verified: p.last_verified,\n        description: p.description,\n\n        // AUTHORITATIVE — DO NOT RECALCULATE\n        match_score:\n          p.match_score !== null &&\n          p.match_score !== undefined\n            ? Number(p.match_score)\n            : null,\n\n        match_level:\n          p.match_level ?? null,\n\n        score_breakdown:\n          p.score_breakdown ?? null,\n\n        match_reasons:\n          Array.isArray(p.match_reasons)\n            ? [...p.match_reasons]\n            : []\n      });\n    }\n\n    continue;\n  }\n\n  // ==========================================================\n  // INDIVIDUAL PROPERTY\n  // ==========================================================\n\n  if (data.property_id) {\n\n    properties.push({\n      property_id: data.property_id,\n      project_name: data.project_name,\n      builder: data.builder,\n      property_type: data.property_type,\n      listing_status: data.listing_status,\n      location: data.location,\n      city: data.city,\n      bedrooms: data.bedrooms,\n      bathrooms: data.bathrooms,\n      carpet_area_sqft: data.carpet_area_sqft,\n      price: data.price,\n      possession: data.possession,\n      parking: data.parking,\n      floor: data.floor,\n      total_floors: data.total_floors,\n      amenities: data.amenities,\n      rera_status: data.rera_status,\n      furnished_status: data.furnished_status,\n      last_verified: data.last_verified,\n      description: data.description,\n\n      // AUTHORITATIVE — DO NOT RECALCULATE\n      match_score:\n        data.match_score !== null &&\n        data.match_score !== undefined\n          ? Number(data.match_score)\n          : null,\n\n      match_level:\n        data.match_level ?? null,\n\n      score_breakdown:\n        data.score_breakdown ?? null,\n\n      match_reasons:\n        Array.isArray(data.match_reasons)\n          ? [...data.match_reasons]\n          : []\n    });\n  }\n}\n\n// ============================================================\n// DEDUPLICATE PROPERTIES\n// ============================================================\n\nconst uniqueProperties = [];\nconst seen = new Set();\n\nfor (const property of properties) {\n\n  const id = String(property.property_id);\n\n  if (seen.has(id)) {\n    continue;\n  }\n\n  seen.add(id);\n  uniqueProperties.push(property);\n}\n\n// ============================================================\n// SORT BY MATCH SCORE\n// ============================================================\n\nuniqueProperties.sort((a, b) => {\n\n  const scoreA =\n    a.match_score === null\n      ? -1\n      : Number(a.match_score);\n\n  const scoreB =\n    b.match_score === null\n      ? -1\n      : Number(b.match_score);\n\n  return scoreB - scoreA;\n});\n\n// ============================================================\n// REMOVE DUPLICATE CONTEXT\n// ============================================================\n\ntradeoffs = [...new Set(tradeoffs)];\n\nverificationNotes =\n  [...new Set(verificationNotes)];\n\nnextSteps =\n  [...new Set(nextSteps)];\n\n// ============================================================\n// BUILD FINAL RESULT\n// ============================================================\n\nconst noMatches =\n  uniqueProperties.length === 0;\n\nreturn [\n  {\n    json: {\n\n      property_count:\n        uniqueProperties.length,\n\n      properties:\n        uniqueProperties,\n\n      no_matches:\n        noMatches,\n\n      buyer_requirements:\n        buyerRequirements,\n\n      tradeoffs,\n\n      verification_notes:\n        verificationNotes,\n\n      next_steps:\n        nextSteps\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2304,
+        32
+      ],
+      "id": "1e6d1838-8898-42f7-9f70-3310fce7312e",
+      "name": "Build Property Results"
+    },
+    {
+      "parameters": {
+        "jsCode": "const properties = $input.all().map(item => item.json);\n\nreturn [\n  {\n    json: {\n      property_count: properties.length,\n      properties\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1136,
+        208
+      ],
+      "id": "035cea11-b3fa-44e8-b31b-e1a281de420c",
+      "name": "Build Property Results1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1312,
+        16
+      ],
+      "id": "0e0dc587-086a-4f4e-b808-b6d4498f227a",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $json;\n\n// ============================================================\n// NO MATCH RESPONSE — PROPAGATE EVERYTHING FORWARD\n// ============================================================\n\nreturn [\n  {\n    json: {\n      status: \"no_match\",\n\n      summary:\n        data.summary ||\n        \"No verified properties match the buyer requirements, please try a different search.\",\n\n      best_match: null,\n\n      recommended_properties:\n        Array.isArray(data.properties)\n          ? data.properties\n          : [],\n\n      tradeoffs:\n        Array.isArray(data.tradeoffs)\n          ? data.tradeoffs\n          : [],\n\n      verification_notes:\n        Array.isArray(data.verification_notes)\n          ? data.verification_notes\n          : [],\n\n      next_steps:\n        Array.isArray(data.next_steps)\n          ? data.next_steps\n          : [],\n\n      // ========================================================\n      // PROPAGATE BUYER REQUIREMENTS\n      // ========================================================\n\n      buyer_requirements:\n        data.buyer_requirements || null,\n\n      // ========================================================\n      // PROPAGATE MATCHING ENGINE METADATA\n      // ========================================================\n\n      property_count:\n        data.property_count ?? 0,\n\n      no_matches:\n        true\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        416
+      ],
+      "id": "a8a7f556-e95b-425f-9adb-72371eac31c8",
+      "name": "no match"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.no_matches }}",
+                    "rightValue": false,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "equals"
+                    },
+                    "id": "9927e321-a308-475f-8d78-382ccf77bbe7"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "matched"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "0877dbaa-4eec-4b3c-a53a-ea112af21254",
+                    "leftValue": "={{ $json.no_matches }}",
+                    "rightValue": true,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "no matches"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        2288,
+        176
+      ],
+      "id": "e0ea617f-e265-4d89-9a96-405ba7ade315",
+      "name": "Switch"
+    }
+  ],
+  "pinData": {
+    "Tool Input — Search Properties": [
+      {
+        "json": {
+          "query": "Find me a 4BHK apartment in Vesu under ₹1 crore.",
+          "location": "vesu",
+          "property_type": "apartment",
+          "bedrooms": "4",
+          "budget_max": "10000000",
+          "user_id": "buyer001",
+          "user_role": "buyer",
+          "request_id": "buyer-conv-test-002",
+          "conversation_id": "buyer-conversation-100"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "BUYER INTELLIGENCE",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Prepare Properties For AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tool Input — Search Properties": {
+      "main": [
+        [
+          {
+            "node": "Get Search Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Property Search": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Airtable — Properties",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable — Properties": {
+      "main": [
+        [
+          {
+            "node": "Apply Property Filters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Property Filters": {
+      "main": [
+        [
+          {
+            "node": "Build Property Results1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Property Matching Engine": {
+      "main": [
+        [
+          {
+            "node": "Sort Properties By Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort Properties By Match": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Properties For AI": {
+      "main": [
+        [
+          {
+            "node": "Freeze Property Scores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BUYER INTELLIGENCE": {
+      "main": [
+        [
+          {
+            "node": "Parse Buyer Intelligence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Freeze Property Scores": {
+      "main": [
+        [
+          {
+            "node": "Build Property Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Property Search Context": {
+      "main": [
+        [
+          {
+            "node": "Validate Property Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Search Parameters": {
+      "main": [
+        [
+          {
+            "node": "Prepare Property Search Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Property Results": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Property Results1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Property Matching Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "no match": {
+      "main": [
+        [
+          {
+            "node": "Parse Buyer Intelligence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "BUYER INTELLIGENCE",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "no match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "1fc146e1-84c8-460c-a906-61ac2f51e450",
+  "meta": {
+    "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
+  },
+  "nodeGroups": [],
+  "id": "3EQddcood3fA3q2F",
+  "tags": []
+}

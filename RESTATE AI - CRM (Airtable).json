@@ -1,0 +1,2611 @@
+{
+  "name": "RESTATE AI - CRM (Airtable)",
+  "nodes": [
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "7d792377-2cfc-4216-9b4f-cf85f951a92e",
+              "leftValue": "={{ !!$json.id }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "bb3a3308-84b4-4607-aed3-3f991d735b38",
+      "name": "CRM — Lead Update Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -448,
+        1232
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('CRM Action Router1').first().json || {}; return [{json:{domain:'CRM',action:r.action||'UPDATE_LEAD',message:'Requested CRM lead was not found.',request_id:r.request_id??null,conversation_id:r.conversation_id??null,user_id:r.user_id??null,lead_id:r.lead_id??null,result:{id:null,createdTime:null,fields:{}}}}];"
+      },
+      "id": "c024b5b0-c2df-44fd-8d14-5529d65a906a",
+      "name": "CRM — Lead Not Found Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "dba69863-ae8f-47ae-9353-e882dd9e0833",
+              "leftValue": "={{ !!$json.id }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "3ef814be-455f-4fcf-82aa-0a6af3862eed",
+      "name": "CRM — Contact Update Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -448,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('CRM Action Router1').first().json || {}; return [{json:{domain:'CRM',action:r.action||'UPDATE_CONTACT',message:'Requested CRM user contact was not found.',request_id:r.request_id??null,conversation_id:r.conversation_id??null,user_id:r.user_id??null,lead_id:r.lead_id??null,result:{id:null,createdTime:null,fields:{}}}}];"
+      },
+      "id": "8102b5e5-4380-4b25-8438-aaa94a9ffe07",
+      "name": "CRM — Contact Not Found Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const result=$json||{};\nlet router={};\n\ntry{\n  router=$('CRM Action Router1').first().json||{}\n}catch(e){}\n\nconst nested=result.result&&typeof result.result==='object'\n  ?result.result\n  :null;\n\nconst fields=nested?.fields||result.fields||{};\n\nreturn [{\n  json:{\n    domain:result.domain??'CRM',\n\n    action:\n      $('When Executed by Another Workflow').first().json.action\n      ??router.action\n      ??'CRM_OPERATION',\n\n    message:\n      result.message\n      ??'CRM operation completed successfully.',\n\n    request_id:\n      $('When Executed by Another Workflow').first().json.request_id\n      ??router.request_id\n      ??null,\n\n    conversation_id:\n      $('When Executed by Another Workflow').first().json.conversation_id\n      ??router.conversation_id\n      ??null,\n\n    user_id:\n      $('When Executed by Another Workflow').first().json.user_id\n      ??router.user_id\n      ??fields['user id']\n      ??null,\n\n    lead_id:\n      result.lead_id\n      ??router.lead_id\n      ??fields.lead_id\n      ??null,\n\n    result:{\n      id:nested?.id??result.id??null,\n      createdTime:nested?.createdTime??result.createdTime??null,\n      fields\n    }\n  }\n}];"
+      },
+      "id": "724778cb-3072-462c-94ed-dc03c8fcf332",
+      "name": "CRM — Final Response1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const x = $json || {};\nconst body = (x.body && typeof x.body === 'object') ? x.body : x;\nconst data = (body.data && typeof body.data === 'object') ? body.data : {};\nconst action = String(body.action || body.action_type || '').trim().toUpperCase();\nconst requirements = body.requirements ?? data.requirements ?? {};\n\nreturn [{ json: {\n  ...body,\n  domain: 'CRM',\n  action,\n  request_id: body.request_id ?? null,\n  conversation_id: body.conversation_id ?? null,\n  user_id: body.user_id ?? body.userId ?? data.user_id ?? null,\n  user_role: String(body.user_role ?? body.role ?? data.role ?? '').trim().toLowerCase() || null,\n  lead_id: body.lead_id ?? data.lead_id ?? null,\n  data,\n  requirements,\n  normalized_at: new Date().toISOString()\n}}];"
+      },
+      "id": "6d486191-9652-4091-a8f7-21b3df1d88a6",
+      "name": "Normalize CRM Request1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1568,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json || {};\nconst data = (d.data && typeof d.data === 'object') ? d.data : {};\n\nconst errors = [];\n\nconst action = String(d.action || '').trim().toUpperCase();\n\nconst validActions = [\n  'CREATE_CONTACT',\n  'UPDATE_CONTACT',\n  'CREATE_OR_UPDATE_CONTACT',\n  'CREATE_LEAD',\n  'UPDATE_LEAD',\n  'CONVERSATION_TO_LEAD',\n  'FOLLOW_UP_ACTIVITY',\n  'GET_CRM_PROFILE'\n];\n\nconst userId = d.user_id ?? data.user_id ?? null;\nconst leadId = d.lead_id ?? data.lead_id ?? null;\n\nconst name = d.name ?? data.name ?? null;\nconst email = d.email ?? data.email ?? null;\nconst phone = d.phone ?? data.phone ?? null;\n\nif (!action) {\n  errors.push('action is required');\n} else if (!validActions.includes(action)) {\n  errors.push(`Unsupported CRM action: ${action}`);\n}\n\n/*\n * CONTACT VALIDATION\n *\n * CREATE_CONTACT:\n * Need user_id + at least one contact identity field.\n *\n * UPDATE_CONTACT:\n * Need user_id + at least one field to update.\n *\n * CREATE_OR_UPDATE_CONTACT:\n * Need user_id + at least one contact identity field\n * OR another meaningful contact field.\n */\nif (\n  ['CREATE_CONTACT', 'UPDATE_CONTACT', 'CREATE_OR_UPDATE_CONTACT'].includes(action)\n) {\n  if (!userId) {\n    errors.push('user_id is required');\n  }\n\n  if (action === 'CREATE_CONTACT') {\n    if (!name && !email && !phone) {\n      errors.push('Contact requires name, email, or phone');\n    }\n  }\n\n  if (action === 'UPDATE_CONTACT') {\n    if (Object.keys(data).length === 0) {\n      errors.push('At least one contact field is required for update');\n    }\n  }\n\n  if (action === 'CREATE_OR_UPDATE_CONTACT') {\n    if (Object.keys(data).length === 0) {\n      errors.push('At least one contact field is required');\n    }\n  }\n}\n\n/*\n * LEAD VALIDATION\n */\nif (['CREATE_LEAD', 'UPDATE_LEAD'].includes(action)) {\n  if (!userId) {\n    errors.push('user_id is required');\n  }\n\n  if (action === 'UPDATE_LEAD' && !leadId) {\n    errors.push('lead_id is required for UPDATE_LEAD');\n  }\n\n  if (action === 'CREATE_LEAD') {\n    if (!name && !email && !phone) {\n      errors.push('Lead requires name, email, or phone');\n    }\n  }\n\n  if (action === 'UPDATE_LEAD') {\n    if (Object.keys(data).length === 0) {\n      errors.push('At least one lead field is required for update');\n    }\n  }\n}\n\n/*\n * PROFILE\n */\nif (action === 'GET_CRM_PROFILE') {\n  if (!userId && !leadId) {\n    errors.push('user_id or lead_id is required');\n  }\n}\n\n/*\n * CONVERSATION TO LEAD\n */\nif (action === 'CONVERSATION_TO_LEAD') {\n  if (!userId) {\n    errors.push('user_id is required');\n  }\n\n  if (Object.keys(data).length === 0) {\n    errors.push('Lead data is required for CONVERSATION_TO_LEAD');\n  }\n}\n\n/*\n * FOLLOW-UP ACTIVITY\n */\nif (action === 'FOLLOW_UP_ACTIVITY') {\n  if (!userId && !leadId) {\n    errors.push('user_id or lead_id is required');\n  }\n}\n\nreturn [\n  {\n    json: {\n      ...d,\n      validation_passed: errors.length === 0,\n      validation_errors: errors\n    }\n  }\n];"
+      },
+      "id": "e788eeab-1e3f-4af3-bc90-f2896f9a2d95",
+      "name": "Validate CRM Request1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1344,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.action}}",
+                    "rightValue": "CREATE_CONTACT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "29b2bfd2-915a-4cbd-a255-af533e2285bd"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "CREATE_CONTACT"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.action}}",
+                    "rightValue": "UPDATE_CONTACT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "d1f13333-0403-4661-882f-3917fb9e0c01"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "UPDATE_CONTACT"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.action}}",
+                    "rightValue": "CREATE_OR_UPDATE_CONTACT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "ea68453a-05e3-4604-870e-41d9a1e11143"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "CREATE_OR_UPDATE_CONTACT"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.action}}",
+                    "rightValue": "CREATE_LEAD",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "4497ccb2-a590-4693-89a9-52d1e3970272"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "CREATE_LEAD"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.action}}",
+                    "rightValue": "UPDATE_LEAD",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "bbdbced0-2f4f-48fb-945b-a302b7ca3183"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "UPDATE_LEAD"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.action}}",
+                    "rightValue": "CONVERSATION_TO_LEAD",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "477fc919-41e5-4036-886e-b3231886e591"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "CONVERSATION_TO_LEAD"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.action}}",
+                    "rightValue": "FOLLOW_UP_ACTIVITY",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "78bbb7a8-6c08-4d21-aaea-23fb32f9b466"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "FOLLOW_UP_ACTIVITY"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "4b448fdf-c7d4-47c3-b6f9-a7372e77315a",
+                    "leftValue": "={{$json.action}}",
+                    "rightValue": "GET_CRM_PROFILE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "GET_CRM_PROFILE"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "10e25d9a-5338-44bd-aad4-fe70decaa865",
+      "name": "CRM Action Router1",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        -896,
+        672
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: {\n      status: \"validation_error\",\n      action: $json.action,\n      message: \"CRM request failed validation.\",\n      request_id: $json.request_id,\n      conversation_id: $json.conversation_id,\n      errors: $json.validation_errors || []\n    }\n  }\n];"
+      },
+      "id": "67cbbf6a-51fd-4c1a-a339-04b9f5ad3452",
+      "name": "Prepare CRM Validation Response1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1728
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "b8db3c31-9106-4331-a9c5-006d4752a372",
+              "leftValue": "={{ $json.validation_passed }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1120,
+        1152
+      ],
+      "id": "554885cc-ee53-48b9-a325-042e6637c37e",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblO1zAMKHJOfejdz",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblO1zAMKHJOfejdz"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $json.lead_id || $json.data?.lead_id || $json.data?.id || (\"L-\" + Date.now()) }}",
+            "name": "={{ $json.name ?? $json.data?.name ?? \"\" }}",
+            "email": "={{ $json.email ?? $json.data?.email ?? \"\" }}",
+            "phone": "={{ $json.phone ?? $json.data?.phone ?? \"\" }}",
+            "lead_type": "={{ $json.lead_type ?? $json.data?.lead_type ?? \"Buyer\" }}",
+            "status": "={{ $json.status ?? $json.data?.status ?? \"Qualified\" }}",
+            "assigned_agent": "={{ $json.assigned_agent ?? $json.data?.assigned_agent ?? \"\" }}",
+            "source": "={{ $json.source ?? $json.data?.source ?? \"AI Conversation\" }}",
+            "budget_min": "={{ $json.budget_min ?? $json.data?.budget_min ?? null }}",
+            "budget_max": "={{ $json.budget_max ?? $json.data?.budget_max ?? null }}",
+            "preferred_location": "={{ $json.preferred_location ?? $json.data?.preferred_location ?? $json.data?.location ?? \"\" }}",
+            "property_type": "={{ $json.property_type ?? $json.data?.property_type ?? \"\" }}",
+            "bedrooms": "={{ $json.bedrooms ?? $json.data?.bedrooms ?? null }}",
+            "last_activity_date": "={{ $json.data?.last_activity_date ?? $json.last_activity_date ?? $now }}",
+            "engagement_score": "={{ $json.engagement_score ?? $json.data?.engagement_score ?? null }}",
+            "intent_score": "={{ $json.intent_score ?? $json.data?.intent_score ?? null }}",
+            "urgency": "={{ $json.urgency ?? $json.data?.urgency ?? \"High\" }}",
+            "notes": "={{ $json.notes ?? $json.data?.notes ?? \"Lead created from AI buyer conversation.\" }}"
+          },
+          "matchingColumns": [
+            "lead_id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "lead_type",
+              "displayName": "lead_type",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Buyer",
+                  "value": "Buyer"
+                },
+                {
+                  "name": "Seller",
+                  "value": "Seller"
+                },
+                {
+                  "name": "Investor",
+                  "value": "Investor"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Qualified",
+                  "value": "Qualified"
+                },
+                {
+                  "name": "Contacted",
+                  "value": "Contacted"
+                },
+                {
+                  "name": "New",
+                  "value": "New"
+                },
+                {
+                  "name": "Inactive",
+                  "value": "Inactive"
+                },
+                {
+                  "name": "Negotiation",
+                  "value": "Negotiation"
+                },
+                {
+                  "name": "Site Visit",
+                  "value": "Site Visit"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "assigned_agent",
+              "displayName": "assigned_agent",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Website",
+                  "value": "Website"
+                },
+                {
+                  "name": "WhatsApp",
+                  "value": "WhatsApp"
+                },
+                {
+                  "name": "Referral",
+                  "value": "Referral"
+                },
+                {
+                  "name": "Instagram",
+                  "value": "Instagram"
+                },
+                {
+                  "name": "Portal",
+                  "value": "Portal"
+                },
+                {
+                  "name": "Facebook",
+                  "value": "Facebook"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "budget_min",
+              "displayName": "budget_min",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "budget_max",
+              "displayName": "budget_max",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "preferred_location",
+              "displayName": "preferred_location",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "property_type",
+              "displayName": "property_type",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Apartment",
+                  "value": "Apartment"
+                },
+                {
+                  "name": "Villa",
+                  "value": "Villa"
+                },
+                {
+                  "name": "Commercial",
+                  "value": "Commercial"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "bedrooms",
+              "displayName": "bedrooms",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_contact_date",
+              "displayName": "last_contact_date",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "last_activity_date",
+              "displayName": "last_activity_date",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "engagement_score",
+              "displayName": "engagement_score",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "intent_score",
+              "displayName": "intent_score",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "High",
+                  "value": "High"
+                },
+                {
+                  "name": "Medium",
+                  "value": "Medium"
+                },
+                {
+                  "name": "Critical",
+                  "value": "Critical"
+                },
+                {
+                  "name": "Low",
+                  "value": "Low"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -224,
+        576
+      ],
+      "id": "03f235f4-1038-4576-8fd4-e0cc785c0fc7",
+      "name": "CRM — Upsert Lead1"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblO1zAMKHJOfejdz",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblO1zAMKHJOfejdz"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "budget_max": "={{ $json.budget_max }}",
+            "last_activity_date": "={{ $json.last_activity_date }}",
+            "urgency": "={{ $json.urgency }}",
+            "notes": "={{ $json.notes }}",
+            "status": "={{ $json.status }}",
+            "budget_min": "={{ $json.budget_min }}",
+            "preferred_location": "={{ $json.preferred_location }}",
+            "property_type": "={{ $json.property_type }}",
+            "lead_type": "={{ $json.lead_type }}",
+            "name": "={{ $json.name }}",
+            "email": "={{ $json.email }}",
+            "phone": "={{ $json.phone }}",
+            "source": "={{ $json.source }}",
+            "bedrooms": "={{ $json.bedrooms }}"
+          },
+          "matchingColumns": [
+            "lead_id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            },
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "lead_type",
+              "displayName": "lead_type",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Buyer",
+                  "value": "Buyer"
+                },
+                {
+                  "name": "Seller",
+                  "value": "Seller"
+                },
+                {
+                  "name": "Investor",
+                  "value": "Investor"
+                },
+                {
+                  "name": "",
+                  "value": ""
+                },
+                {
+                  "name": "{ $json.lead_type }",
+                  "value": "{ $json.lead_type }"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Qualified",
+                  "value": "Qualified"
+                },
+                {
+                  "name": "Contacted",
+                  "value": "Contacted"
+                },
+                {
+                  "name": "New",
+                  "value": "New"
+                },
+                {
+                  "name": "Inactive",
+                  "value": "Inactive"
+                },
+                {
+                  "name": "Negotiation",
+                  "value": "Negotiation"
+                },
+                {
+                  "name": "Site Visit",
+                  "value": "Site Visit"
+                },
+                {
+                  "name": "{ $json.status }",
+                  "value": "{ $json.status }"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "assigned_agent",
+              "displayName": "assigned_agent",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Website",
+                  "value": "Website"
+                },
+                {
+                  "name": "WhatsApp",
+                  "value": "WhatsApp"
+                },
+                {
+                  "name": "Referral",
+                  "value": "Referral"
+                },
+                {
+                  "name": "Instagram",
+                  "value": "Instagram"
+                },
+                {
+                  "name": "Portal",
+                  "value": "Portal"
+                },
+                {
+                  "name": "Facebook",
+                  "value": "Facebook"
+                },
+                {
+                  "name": "",
+                  "value": ""
+                },
+                {
+                  "name": "AI Conversation",
+                  "value": "AI Conversation"
+                },
+                {
+                  "name": "undefined",
+                  "value": "undefined"
+                },
+                {
+                  "name": "{ $json.source }",
+                  "value": "{ $json.source }"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "budget_min",
+              "displayName": "budget_min",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "budget_max",
+              "displayName": "budget_max",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "preferred_location",
+              "displayName": "preferred_location",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "property_type",
+              "displayName": "property_type",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Apartment",
+                  "value": "Apartment"
+                },
+                {
+                  "name": "Villa",
+                  "value": "Villa"
+                },
+                {
+                  "name": "Commercial",
+                  "value": "Commercial"
+                },
+                {
+                  "name": "",
+                  "value": ""
+                },
+                {
+                  "name": "{ $json.property_type }",
+                  "value": "{ $json.property_type }"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "bedrooms",
+              "displayName": "bedrooms",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_contact_date",
+              "displayName": "last_contact_date",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "last_activity_date",
+              "displayName": "last_activity_date",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "engagement_score",
+              "displayName": "engagement_score",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "intent_score",
+              "displayName": "intent_score",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "High",
+                  "value": "High"
+                },
+                {
+                  "name": "Medium",
+                  "value": "Medium"
+                },
+                {
+                  "name": "Critical",
+                  "value": "Critical"
+                },
+                {
+                  "name": "Low",
+                  "value": "Low"
+                },
+                {
+                  "name": "undefined",
+                  "value": "undefined"
+                },
+                {
+                  "name": "{ $json.urgency }",
+                  "value": "{ $json.urgency }"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        1344
+      ],
+      "id": "86163007-0dbc-4148-a167-880fbc3615ea",
+      "name": "CRM — Update Lead1",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblO1zAMKHJOfejdz",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblO1zAMKHJOfejdz"
+        },
+        "filterByFormula": "={lead_id} = '{{$json.lead_id}}'",
+        "returnAll": false,
+        "limit": 1,
+        "options": {
+          "fields": [
+            "lead_id",
+            "name",
+            "email",
+            "phone",
+            "lead_type",
+            "status",
+            "assigned_agent",
+            "source",
+            "budget_max",
+            "budget_min",
+            "property_type",
+            "preferred_location",
+            "bedrooms",
+            "last_contact_date",
+            "last_activity_date",
+            "engagement_score",
+            "intent_score",
+            "urgency",
+            "notes"
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -448,
+        768
+      ],
+      "id": "84b29dd4-2912-4e69-8bd9-260fe6c351ff",
+      "name": "CRM — Get Lead Profile1",
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblaVxNdbzQ0QHQiu",
+          "mode": "list",
+          "cachedResultName": "users",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblaVxNdbzQ0QHQiu"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "user id": "={{ $json.user_id || $json.data.user_id }}",
+            "role": "={{ $json.user_role || $json.data.role }}",
+            "name": "={{ $json.data.name  }}",
+            "status": "={{ $json.data.status }}",
+            "Requirements": "={{ JSON.stringify($json.requirements ?? {}) }}",
+            "Created at": "={{ $json.data.created_at || $json.created_at || $now }}",
+            "Updated at": "={{ $now }}",
+            "email": "={{ $json.data.email }}",
+            "phone": "={{ $json.data.phone }}"
+          },
+          "matchingColumns": [
+            "user id"
+          ],
+          "schema": [
+            {
+              "id": "user id",
+              "displayName": "user id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "role",
+              "displayName": "role",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "status",
+                  "value": "status"
+                },
+                {
+                  "name": "ACTIVE",
+                  "value": "ACTIVE"
+                },
+                {
+                  "name": "INACTIVE",
+                  "value": "INACTIVE"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Requirements",
+              "displayName": "Requirements",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Created at",
+              "displayName": "Created at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Updated at",
+              "displayName": "Updated at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "updateAllMatches": true
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "fc942131-7b7d-47a0-ad67-c3528329cced",
+      "name": "CRM — Upsert User Contact1",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblaVxNdbzQ0QHQiu",
+          "mode": "list",
+          "cachedResultName": "users",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblaVxNdbzQ0QHQiu"
+        },
+        "filterByFormula": "={user id} = '{{$json.user_id}}'",
+        "returnAll": false,
+        "limit": 1,
+        "options": {
+          "fields": [
+            "user id",
+            "role",
+            "name",
+            "email",
+            "phone",
+            "status",
+            "Requirements",
+            "Created at",
+            "Updated at"
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -448,
+        960
+      ],
+      "id": "e59d5fdf-2447-4d08-9174-920f5e05a393",
+      "name": "CRM — Get User Profile1",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbl1xeCewVoeSVnXl",
+          "mode": "list",
+          "cachedResultName": "Activities",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tbl1xeCewVoeSVnXl"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "activity_id": "={{ $json.activity_id }}",
+            "activity_type": "={{ $json.activity_type }}",
+            "user_id": "={{ $json.user_id }}",
+            "lead_id": "={{ $json.lead_id }}",
+            "property_id": "={{ $json.property_id }}",
+            "agent_id": "={{ $json.agent_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "subject": "={{ $json.subject }}",
+            "description": "={{ $json.description }}",
+            "Status": "={{ $json.status }}",
+            "metadata": "={{ typeof $json.metadata === \"object\" ? JSON.stringify($json.metadata) : String($json.metadata ?? \"\") }}",
+            "due_at": "={{ $json.due_at }}",
+            "created_at": "={{ $json.created_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "activity_id",
+              "displayName": "activity_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "activity_type",
+              "displayName": "activity_type",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "user_id",
+              "displayName": "user_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "property_id",
+              "displayName": "property_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "agent_id",
+              "displayName": "agent_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "description",
+              "displayName": "description",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Todo",
+                  "value": "Todo"
+                },
+                {
+                  "name": "In progress",
+                  "value": "In progress"
+                },
+                {
+                  "name": "Done",
+                  "value": "Done"
+                },
+                {
+                  "name": "PENDING",
+                  "value": "PENDING"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "due_at",
+              "displayName": "due_at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "metadata",
+              "displayName": "metadata",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Attachment Summary",
+              "displayName": "Attachment Summary",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -224,
+        1536
+      ],
+      "id": "74dcbeeb-09fc-4594-bcbf-cf9a75b71dcc",
+      "name": "CRM — Create Activity1"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblaVxNdbzQ0QHQiu",
+          "mode": "list",
+          "cachedResultName": "users",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblaVxNdbzQ0QHQiu"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {
+            "id": "={{ $json.id }}",
+            "user id": "={{ $json.user_id }}",
+            "role": "={{ $json.role }}",
+            "name": "={{ $json.name }}",
+            "email": "={{ $json.email }}",
+            "phone": "={{ $json.phone }}",
+            "Requirements": "={{ JSON.stringify($json.requirements) }}",
+            "status": "={{ $json.status }}",
+            "Updated at": "={{ $now }}"
+          },
+          "matchingColumns": [
+            "user id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "user id",
+              "displayName": "user id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "role",
+              "displayName": "role",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "status",
+                  "value": "status"
+                },
+                {
+                  "name": "ACTIVE",
+                  "value": "ACTIVE"
+                },
+                {
+                  "name": "INACTIVE",
+                  "value": "INACTIVE"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Requirements",
+              "displayName": "Requirements",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Created at",
+              "displayName": "Created at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "Updated at",
+              "displayName": "Updated at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        192
+      ],
+      "id": "1db51a47-2160-416a-9134-e669e8128032",
+      "name": "CRM — Update User Contact1",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "065ce0d6-9f96-4ad8-97b3-fea0f2c159ae",
+              "leftValue": "={{ !!$json?.lead_id }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -672,
+        848
+      ],
+      "id": "d746b6d3-b090-4e45-afa4-9db571e614ff",
+      "name": "CRM — Profile Lookup Router1"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblaVxNdbzQ0QHQiu",
+          "mode": "list",
+          "cachedResultName": "users",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblaVxNdbzQ0QHQiu"
+        },
+        "filterByFormula": "={user id} = '{{$json.user_id}}'",
+        "returnAll": false,
+        "limit": 1,
+        "options": {
+          "fields": []
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -672,
+        272
+      ],
+      "id": "fbe6f26c-1e7d-4c10-bb28-854b88befbcb",
+      "name": "Search records3",
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const router = $('CRM Action Router1').first().json || {};\nconst data = router.data || {};\n\nconst userId = router.user_id || null;\n\nif (!userId) {\n  throw new Error('UPDATE_CONTACT: missing user_id');\n}\n\nconst output = {\n  'user id': userId\n};\n\nconst allowedFields = [\n  'name',\n  'email',\n  'phone',\n  'role',\n  'status',\n  'requirements'\n];\n\nfor (const field of allowedFields) {\n\n  // Only process fields explicitly included in the update request\n  if (!Object.prototype.hasOwnProperty.call(data, field)) {\n    continue;\n  }\n\n  const value = data[field];\n\n  // Never update with null or undefined\n  if (value === undefined || value === null) {\n    continue;\n  }\n\n  // Never overwrite existing Requirements with an empty object\n  if (\n    field === 'requirements' &&\n    typeof value === 'object' &&\n    !Array.isArray(value) &&\n    Object.keys(value).length === 0\n  ) {\n    continue;\n  }\n\n  // Never update with an empty string\n  if (typeof value === 'string' && value.trim() === '') {\n    continue;\n  }\n\n  // Airtable column is named \"Requirements\"\n  if (field === 'requirements') {\n    output['Requirements'] = JSON.stringify(value);\n  } else {\n    output[field] = value;\n  }\n}\n\nreturn [\n  {\n    json: output\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        192
+      ],
+      "id": "b0859d81-c680-42d6-902a-c1d20f038d4f",
+      "name": "Prepare Contact Update1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const result=$json||{}; let router={}; try{router=$('CRM Action Router1').first().json||{}}catch(e){} const fields=result.fields||{}; const found=Object.keys(fields).length>0; return [{json:{domain:'CRM',action:router.action||'GET_CRM_PROFILE',message:found?'CRM operation completed successfully.':'CRM lead not found.',request_id:router.request_id??null,conversation_id:router.conversation_id??null,user_id:router.user_id??null,lead_id:router.lead_id??fields.lead_id??null,result:{id:result.id??null,createdTime:result.createdTime??null,fields}}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        768
+      ],
+      "id": "23494454-52ea-4bb2-a5b1-9eb2f916508e",
+      "name": "CRM — Restore Lead Context1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $json;\n\nconst source = $('CRM Action Router1').first().json;\n\nreturn [\n  {\n    json: {\n      ...result,\n\n      action: source.action ?? \"FOLLOW_UP_ACTIVITY\",\n      request_id: source.request_id ?? null,\n      conversation_id: source.conversation_id ?? null,\n      user_id: source.user_id ?? null,\n      lead_id: source.lead_id ?? null\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1536
+      ],
+      "id": "cd5c5919-136b-40b2-9aec-95fcf020eeee",
+      "name": "CRM - Restore Activity Context1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const airtable=$json||{}; let router={}; try{router=$('CRM Action Router1').first().json||{}}catch(e){} const fields=airtable.fields||{}; return [{json:{domain:'CRM',action:router.action??'CONVERSATION_TO_LEAD',message:'CRM operation completed successfully.',request_id:router.request_id??null,conversation_id:router.conversation_id??null,user_id:router.user_id??null,lead_id:router.lead_id??fields.lead_id??null,result:{id:airtable.id??null,createdTime:airtable.createdTime??null,fields}}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        576
+      ],
+      "id": "94db7bce-bf72-40f4-842e-f32acb5f3fe9",
+      "name": "Prepare Conversation To Lead Response1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const result=$json||{}; let router={}; try{router=$('CRM Action Router1').first().json||{}}catch(e){} const fields=result.fields||{}; const found=Object.keys(fields).length>0; return [{json:{domain:'CRM',action:router.action||'GET_CRM_PROFILE',message:found?'CRM operation completed successfully.':'CRM user not found.',request_id:router.request_id??null,conversation_id:router.conversation_id??null,user_id:router.user_id??fields['user id']??null,lead_id:router.lead_id??fields.lead_id??null,result:{id:result.id??null,createdTime:result.createdTime??null,fields}}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        960
+      ],
+      "id": "bcca5fb9-e73f-4a10-b21c-b8e16ab371d3",
+      "name": "CRM - Final User Profile Response1"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblO1zAMKHJOfejdz",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblO1zAMKHJOfejdz"
+        },
+        "filterByFormula": "={lead_id} = '{{$json.lead_id}}'",
+        "returnAll": false,
+        "limit": 1,
+        "options": {
+          "fields": [
+            "lead_id",
+            "name",
+            "email",
+            "phone",
+            "lead_type",
+            "status",
+            "assigned_agent",
+            "source",
+            "budget_max",
+            "budget_min",
+            "property_type",
+            "preferred_location",
+            "bedrooms",
+            "last_activity_date",
+            "engagement_score",
+            "intent_score",
+            "urgency",
+            "notes"
+          ]
+        }
+      },
+      "id": "bdd98f7c-cf8d-4823-b360-4a056065a4c5",
+      "name": "CRM — Search Lead For Update1",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -672,
+        1232
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const router = $('CRM Action Router1').first().json || {};\nconst existing = $('CRM — Search Lead For Update1').first().json || {};\n\nconst updates = router.data || {};\n\nconst leadId = router.lead_id || existing.lead_id || null;\n\nconst id =\n  existing.id ||\n  null;\n\nif (!leadId) {\n  throw new Error('UPDATE_LEAD: missing lead_id');\n}\n\nif (!id) {\n  throw new Error('UPDATE_LEAD: missing Airtable record ID');\n}\n\nconst allowedFields = [\n  'name',\n  'email',\n  'phone',\n  'lead_type',\n  'status',\n  'assigned_agent',\n  'source',\n  'budget_min',\n  'budget_max',\n  'preferred_location',\n  'property_type',\n  'bedrooms',\n  'last_activity_date',\n  'engagement_score',\n  'intent_score',\n  'urgency',\n  'notes'\n];\n\nconst output = {\n  lead_id: leadId,\n  id: id\n};\n\n// Start with EXISTING Airtable values\nfor (const field of allowedFields) {\n  if (\n    Object.prototype.hasOwnProperty.call(existing, field) &&\n    existing[field] !== undefined &&\n    existing[field] !== null\n  ) {\n    output[field] = existing[field];\n  }\n}\n\n// Apply ONLY fields actually supplied in the update request\nfor (const field of allowedFields) {\n  if (\n    Object.prototype.hasOwnProperty.call(updates, field) &&\n    updates[field] !== undefined &&\n    updates[field] !== null &&\n    updates[field] !== ''\n  ) {\n    output[field] = updates[field];\n  }\n}\n\nreturn [\n  {\n    json: output\n  }\n];"
+      },
+      "id": "31f98a31-6835-44ec-83c8-eb98cb32a563",
+      "name": "CRM — Prepare Lead Update1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json || {};\nlet router = {};\ntry { router = $('CRM Action Router1').first().json || {}; } catch (e) {}\n\nconst data = router.data && typeof router.data === 'object' ? router.data : {};\n\nconst pick = (key, fallback = undefined) => {\n  if (d[key] !== undefined) return d[key];\n  if (data[key] !== undefined) return data[key];\n  return fallback;\n};\n\nconst clean = (v) =>\n  v === undefined || v === null || v === 'undefined' || v === 'null'\n    ? ''\n    : v;\n\nconst activityId = clean(pick('activity_id')) || ('ACT-' + Date.now());\n\nreturn [{\n  json: {\n    activity_id: activityId,\n    activity_type: clean(pick('activity_type')) || 'FOLLOW_UP',\n    user_id: clean(pick('user_id', router.user_id)),\n    lead_id: clean(pick('lead_id', router.lead_id)),\n    property_id: clean(pick('property_id')),\n    agent_id: clean(pick('agent_id')),\n    conversation_id: clean(pick('conversation_id', router.conversation_id)),\n    subject: clean(pick('subject')),\n    description: clean(pick('description')),\n    status: clean(pick('status')) || 'PENDING',\n    metadata: pick('metadata', {}),\n    due_at: clean(pick('due_at')) || new Date().toISOString().slice(0, 10),\n    created_at: clean(pick('created_at')) || new Date().toISOString().slice(0, 10)\n  }\n}];"
+      },
+      "id": "edca5183-ea11-4090-b565-d4ecbc0d7132",
+      "name": "CRM — Prepare Activity Create1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        1536
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblO1zAMKHJOfejdz",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblO1zAMKHJOfejdz"
+        },
+        "id": "={{ $json.id }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -224,
+        768
+      ],
+      "id": "831c0500-8092-45a5-aaf6-ab9ed5bc5dfc",
+      "name": "Get a record"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblaVxNdbzQ0QHQiu",
+          "mode": "list",
+          "cachedResultName": "users",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblaVxNdbzQ0QHQiu"
+        },
+        "id": "={{ $json.id }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -224,
+        960
+      ],
+      "id": "ab4b4e62-055d-4122-a4aa-c435f613949f",
+      "name": "Get a record1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1792,
+        1152
+      ],
+      "id": "ed4532a5-8bdc-4b65-a6ac-9a4bae7abf06",
+      "name": "When Executed by Another Workflow"
+    }
+  ],
+  "pinData": {
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "domain": "CRM",
+          "action": "FOLLOW_UP_ACTIVITY",
+          "request_id": "REQ-CRM-TEST-073",
+          "conversation_id": "crm-test-conv-073",
+          "user_id": "buyer_test_065",
+          "lead_id": "L-1788934081555",
+          "data": {
+            "activity_type": "Follow Up",
+            "subject": "Full workflow follow-up test",
+            "notes": "Testing CRM follow-up activity creation.",
+            "status": "Pending"
+          }
+        }
+      }
+    ]
+  },
+  "connections": {
+    "CRM — Lead Update Found?": {
+      "main": [
+        [
+          {
+            "node": "CRM — Prepare Lead Update1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CRM — Lead Not Found Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM — Lead Not Found Response": {
+      "main": [
+        [
+          {
+            "node": "CRM — Final Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM — Contact Update Found?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Contact Update1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CRM — Contact Not Found Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM — Contact Not Found Response": {
+      "main": [
+        [
+          {
+            "node": "CRM — Final Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize CRM Request1": {
+      "main": [
+        [
+          {
+            "node": "Validate CRM Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate CRM Request1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM Action Router1": {
+      "main": [
+        [
+          {
+            "node": "CRM — Upsert User Contact1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search records3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CRM — Upsert User Contact1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CRM — Upsert Lead1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CRM — Search Lead For Update1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CRM — Upsert Lead1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CRM — Prepare Activity Create1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CRM — Profile Lookup Router1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare CRM Validation Response1": {
+      "main": [
+        [
+          {
+            "node": "CRM — Final Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "CRM Action Router1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare CRM Validation Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM — Upsert Lead1": {
+      "main": [
+        [
+          {
+            "node": "Prepare Conversation To Lead Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM — Update Lead1": {
+      "main": [
+        [
+          {
+            "node": "CRM — Final Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM — Get Lead Profile1": {
+      "main": [
+        [
+          {
+            "node": "Get a record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM — Upsert User Contact1": {
+      "main": [
+        [
+          {
+            "node": "CRM — Final Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM — Get User Profile1": {
+      "main": [
+        [
+          {
+            "node": "Get a record1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM — Create Activity1": {
+      "main": [
+        [
+          {
+            "node": "CRM - Restore Activity Context1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM — Update User Contact1": {
+      "main": [
+        [
+          {
+            "node": "CRM — Final Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM — Profile Lookup Router1": {
+      "main": [
+        [
+          {
+            "node": "CRM — Get Lead Profile1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CRM — Get User Profile1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search records3": {
+      "main": [
+        [
+          {
+            "node": "CRM — Contact Update Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Contact Update1": {
+      "main": [
+        [
+          {
+            "node": "CRM — Update User Contact1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM — Restore Lead Context1": {
+      "main": [
+        [
+          {
+            "node": "CRM — Final Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM - Restore Activity Context1": {
+      "main": [
+        [
+          {
+            "node": "CRM — Final Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Conversation To Lead Response1": {
+      "main": [
+        [
+          {
+            "node": "CRM — Final Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM - Final User Profile Response1": {
+      "main": [
+        [
+          {
+            "node": "CRM — Final Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM — Search Lead For Update1": {
+      "main": [
+        [
+          {
+            "node": "CRM — Lead Update Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM — Prepare Lead Update1": {
+      "main": [
+        [
+          {
+            "node": "CRM — Update Lead1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM — Prepare Activity Create1": {
+      "main": [
+        [
+          {
+            "node": "CRM — Create Activity1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a record": {
+      "main": [
+        [
+          {
+            "node": "CRM — Restore Lead Context1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a record1": {
+      "main": [
+        [
+          {
+            "node": "CRM - Final User Profile Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Normalize CRM Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "091f3da1-b767-472e-ae72-593635acaedc",
+  "meta": {
+    "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
+  },
+  "nodeGroups": [],
+  "id": "iiUdVD1C3jnwjh3m",
+  "tags": []
+}

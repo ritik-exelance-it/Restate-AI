@@ -1,0 +1,360 @@
+{
+  "name": "RESTATE AI - SALES Agent - Get My Leads",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const records = $input.all();\n\nreturn records.map(item => {\n  const fields =\n    item.json.fields || item.json;\n\n  return {\n    json: {\n      lead_id:\n        fields.lead_id || null,\n\n      name:\n        fields.name || null,\n\n      lead_type:\n        fields.lead_type || null,\n\n      status:\n        fields.status || null,\n\n      assigned_agent:\n        fields.assigned_agent || null,\n\n      source:\n        fields.source || null,\n\n      budget_min:\n        Number(fields.budget_min || 0),\n\n      budget_max:\n        Number(fields.budget_max || 0),\n\n      preferred_location:\n        fields.preferred_location || null,\n\n      property_type:\n        fields.property_type || null,\n\n      bedrooms:\n        Number(fields.bedrooms || 0),\n\n      last_contact_date:\n        fields.last_contact_date || null,\n\n      last_activity_date:\n        fields.last_activity_date || null,\n\n      engagement_score:\n        Number(fields.engagement_score || 0),\n\n      intent_score:\n        Number(fields.intent_score || 0),\n\n      urgency:\n        fields.urgency || \"Low\",\n\n      notes:\n        fields.notes || \"\"\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "dccd4334-f583-48c8-9485-1f340d1aa016",
+      "name": "Normalize Lead Data"
+    },
+    {
+      "parameters": {
+        "jsCode": "const leads = $input.all();\n\nconst now = new Date();\n\nfunction daysSince(dateString) {\n  if (!dateString) return 999;\n\n  const date = new Date(dateString);\n\n  if (Number.isNaN(date.getTime())) {\n    return 999;\n  }\n\n  return Math.floor(\n    (now - date) / (1000 * 60 * 60 * 24)\n  );\n}\n\nfunction urgencyScore(urgency) {\n  switch (String(urgency).toLowerCase()) {\n    case \"critical\":\n      return 100;\n    case \"high\":\n      return 85;\n    case \"medium\":\n      return 65;\n    case \"low\":\n      return 35;\n    default:\n      return 50;\n  }\n}\n\nfunction statusScore(status) {\n  switch (String(status).toLowerCase()) {\n    case \"negotiation\":\n      return 100;\n    case \"site visit\":\n      return 95;\n    case \"qualified\":\n      return 85;\n    case \"contacted\":\n      return 65;\n    case \"new\":\n      return 55;\n    case \"inactive\":\n      return 25;\n    default:\n      return 50;\n  }\n}\n\nreturn leads.map(item => {\n  const lead = item.json;\n\n  const engagement =\n    Number(lead.engagement_score || 0);\n\n  const intent =\n    Number(lead.intent_score || 0);\n\n  const urgency =\n    urgencyScore(lead.urgency);\n\n  const status =\n    statusScore(lead.status);\n\n  const days =\n    daysSince(lead.last_contact_date);\n\n  let recency = 100;\n\n  if (days <= 1) recency = 100;\n  else if (days <= 3) recency = 90;\n  else if (days <= 7) recency = 75;\n  else if (days <= 14) recency = 50;\n  else recency = 25;\n\n  const score =\n    (\n      engagement * 0.25 +\n      intent * 0.30 +\n      urgency * 0.20 +\n      status * 0.15 +\n      recency * 0.10\n    );\n\n  return {\n    json: {\n      ...lead,\n\n      days_since_contact: days,\n\n      scoring: {\n        engagement,\n        intent,\n        urgency,\n        status,\n        recency\n      },\n\n      priority_score:\n        Math.round(score)\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "id": "0539605c-d636-4311-87f9-e054cdda5ca6",
+      "name": "Lead Scoring Engine"
+    },
+    {
+      "parameters": {
+        "jsCode": "const leads = $input.all();\n\nreturn leads\n  .sort(\n    (a, b) =>\n      Number(b.json.priority_score || 0) -\n      Number(a.json.priority_score || 0)\n  )\n  .map((item, index) => ({\n    json: {\n      ...item.json,\n      priority_rank: index + 1\n    }\n  }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "af198dc2-eb4d-46c8-abf8-05973660ce42",
+      "name": "Rank Leads"
+    },
+    {
+      "parameters": {
+        "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        2096,
+        240
+      ],
+      "id": "2e19ac1b-a561-4d10-a836-3e2dfeb56da7",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "u9luvcIofajMncdX",
+          "name": "OpenRouter account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze these leads and recommend who the sales agent should contact today:\n\n{{ JSON.stringify($json.leads) }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are the Sales Intelligence component of RESTATE AI.  You analyze a ranked list of real-estate leads and determine which leads the sales agent should prioritize.  You are given structured CRM data that has already been scored by a deterministic scoring engine.  IMPORTANT RULES:  1. Use ONLY the supplied lead data. 2. Never invent customer information. 3. Never invent lead activity. 4. Never invent property information. 5. Never invent phone numbers or emails. 6. Never claim that a customer was contacted. 7. Do not change the numerical priority_score. 8. Do not create new leads. 9. Explain recommendations using the supplied data.  Analyze:  - priority_score - engagement_score - intent_score - urgency - status - recency - days_since_contact - preferred_location - property_type - bedrooms - notes  Your job is to:  1. Identify the highest-priority leads. 2. Explain why each lead should be contacted. 3. Recommend the next sales action. 4. Identify any at-risk leads. 5. Identify lower-priority leads.  Return ONLY valid JSON.  Use exactly this structure:  {   \"summary\": \"\",   \"top_leads\": [     {       \"rank\": 1,       \"lead_id\": \"\",       \"name\": \"\",       \"priority_score\": 0,       \"reason\": \"\",       \"recommended_action\": \"\"     }   ],   \"at_risk_leads\": [],   \"lower_priority_leads\": [] }"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2016,
+        0
+      ],
+      "id": "48dfd525-740c-4a29-9abc-0c5324b8d2c4",
+      "name": "SALES INTELLIGENCE — LLM"
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "user_id"
+            },
+            {
+              "name": "user_role"
+            },
+            {
+              "name": "request_id"
+            },
+            {
+              "name": "conversation_id"
+            },
+            {
+              "name": "user_message"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "aef651d0-8407-4c4b-9c31-5e813fde482a",
+      "name": "Tool Input — Get My Leads"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $json;\n\nconst userId = input.user_id;\nconst role = input.user_role || \"agent\";\n\nif (!userId) {\n  throw new Error(\"Unauthorized: user_id is required\");\n}\n\nconst allowedRoles = [\n  \"agent\",\n  \"sales_manager\",\n  \"admin\"\n];\n\nif (!allowedRoles.includes(role)) {\n  throw new Error(\n    `Forbidden: role '${role}' cannot access sales leads`\n  );\n}\n\nreturn [\n  {\n    json: {\n      authorized: true,\n      user_id: userId,\n      user_role: role,\n      request_id: input.request_id || null,\n      conversation_id: input.conversation_id || null,\n      user_message: input.user_message || \"\"\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "0c519060-1115-47a8-86dd-d8a9729438bc",
+      "name": "validate tool request"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblO1zAMKHJOfejdz",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblO1zAMKHJOfejdz"
+        },
+        "filterByFormula": "{assigned_agent} = \"agent001\"",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "8b2d9689-8876-4de8-a5a7-e0fbec8e7784",
+      "name": "Airtable — Leads"
+    },
+    {
+      "parameters": {
+        "maxItems": 5
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1568,
+        0
+      ],
+      "id": "57e9a97c-5b0f-4909-9074-5fa72f4943c4",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "type": "={{ $json.priority_rank }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        0
+      ],
+      "id": "5f821eee-fe8f-4205-a7bd-37d7e327815f",
+      "name": "Sort"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nconst leads = items.map(item => item.json);\n\nreturn [\n  {\n    json: {\n      lead_count: leads.length,\n      leads\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        0
+      ],
+      "id": "5682ec1d-a9d6-464d-9570-8ec9726411d0",
+      "name": "Prepare Leads For AI"
+    },
+    {
+      "parameters": {
+        "jsCode": "const content =\n  $json.text ||\n  $json.output ||\n  $json.response ||\n  $json.content ||\n  $json.choices?.[0]?.message?.content;\n\nif (!content) {\n  throw new Error(\n    `Sales Intelligence returned no content: ${JSON.stringify($json)}`\n  );\n}\n\nlet parsed;\n\ntry {\n  parsed =\n    typeof content === \"string\"\n      ? JSON.parse(content)\n      : content;\n} catch (error) {\n  throw new Error(\n    `Sales Intelligence returned invalid JSON:\\n${content}`\n  );\n}\n\nreturn [\n  {\n    json: parsed\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2368,
+        0
+      ],
+      "id": "1b9bda98-a566-4f8a-a2f5-867da4693e9d",
+      "name": "Parse Sales Intelligence"
+    }
+  ],
+  "pinData": {
+    "SALES INTELLIGENCE — LLM": [
+      {
+        "json": {
+          "text": "{\n  \"summary\": \"Top priority leads are in Negotiation and Qualified stages with Critical urgency. Immediate contact recommended for Dev Kumar (L008) and Neha Mehta (L004). Harsh Mehta (L012) should be followed up post site visit. Priya Patel (L002) is at risk due to 6 days since contact. Rahul Shah (L001) is lower priority but still active.\",\n  \"top_leads\": [\n    {\n      \"rank\": 1,\n      \"lead_id\": \"L008\",\n      \"name\": \"Dev Kumar\",\n      \"priority_score\": 97,\n      \"reason\": \"In Negotiation stage with Critical urgency, discussing final price, high engagement (94) and intent (97), last activity 2026-08-30, days since contact 3.\",\n      \"recommended_action\": \"Contact immediately to advance price negotiation and close deal.\"\n    },\n    {\n      \"rank\": 2,\n      \"lead_id\": \"L004\",\n      \"name\": \"Neha Mehta\",\n      \"priority_score\": 94,\n      \"reason\": \"Qualified lead with Critical urgency, requested pricing and availability, high engagement (95) and intent (96), last activity 2026-08-30, days since contact 3.\",\n      \"recommended_action\": \"Provide detailed pricing and availability for 4BHK apartments in Palanpur, schedule follow-up.\"\n    },\n    {\n      \"rank\": 3,\n      \"lead_id\": \"L012\",\n      \"name\": \"Harsh Mehta\",\n      \"priority_score\": 91,\n      \"reason\": \"Site Visit completed, High urgency, strong engagement (90) and intent (93), last activity 2026-08-30, days since contact 3.\",\n      \"recommended_action\": \"Follow up on site visit feedback, address any concerns, move towards negotiation.\"\n    }\n  ],\n  \"at_risk_leads\": [\n    {\n      \"lead_id\": \"L002\",\n      \"name\": \"Priya Patel\",\n      \"priority_score\": 87,\n      \"reason\": \"High urgency but 6 days since last contact, risk of losing momentum.\",\n      \"recommended_action\": \"Re-engage to schedule requested site visit.\"\n    }\n  ],\n  \"lower_priority_leads\": [\n    {\n      \"lead_id\": \"L001\",\n      \"name\": \"Rahul Shah\",\n      \"priority_score\": 88,\n      \"reason\": \"Qualified with High urgency, viewed 4 properties and requested another option, but 4 days since contact and lower priority score.\",\n      \"recommended_action\": \"Send additional property options matching criteria, schedule callback.\"\n    }\n  ]\n}"
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Normalize Lead Data": {
+      "main": [
+        [
+          {
+            "node": "Lead Scoring Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead Scoring Engine": {
+      "main": [
+        [
+          {
+            "node": "Rank Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rank Leads": {
+      "main": [
+        [
+          {
+            "node": "Sort",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "SALES INTELLIGENCE — LLM",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tool Input — Get My Leads": {
+      "main": [
+        [
+          {
+            "node": "validate tool request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "validate tool request": {
+      "main": [
+        [
+          {
+            "node": "Airtable — Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable — Leads": {
+      "main": [
+        [
+          {
+            "node": "Normalize Lead Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Prepare Leads For AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Leads For AI": {
+      "main": [
+        [
+          {
+            "node": "SALES INTELLIGENCE — LLM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SALES INTELLIGENCE — LLM": {
+      "main": [
+        [
+          {
+            "node": "Parse Sales Intelligence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "508b4e57-73ba-4a5b-ad88-b21ad080ed1b",
+  "meta": {
+    "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
+  },
+  "nodeGroups": [],
+  "id": "nFMypBbgGuDlnoNF",
+  "tags": []
+}

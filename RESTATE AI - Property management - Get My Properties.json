@@ -1,0 +1,243 @@
+{
+  "name": "RESTATE AI - Property management - Get My Properties",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "9d6fcf8d-dbfd-4210-ad84-bdd3f954477a",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// VALIDATE GET MY PROPERTIES REQUEST\n// ============================================================\n\nconst input = $json || {};\n\nfunction str(v) {\n  if (v === undefined || v === null) return '';\n  return String(v).trim();\n}\n\nconst requestId = str(input.request_id);\nconst conversationId = str(input.conversation_id);\nconst userId = str(input.user_id);\nconst userRole = str(input.user_role).toLowerCase();\n\nconst errors = [];\n\nif (!userId) errors.push('user_id is required');\nif (userRole !== 'seller') errors.push('user_role must be seller');\nif (!requestId) errors.push('request_id is required');\nif (!conversationId) errors.push('conversation_id is required');\n\nif (errors.length) {\n  return [{\n    json: {\n      success: false,\n      valid: false,\n      action: 'get_my_properties',\n      errors,\n      request_id: requestId || null,\n      conversation_id: conversationId || null,\n      user_id: userId || null,\n      user_role: userRole || null\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    success: true,\n    valid: true,\n    action: 'get_my_properties',\n    errors: [],\n    request_id: requestId,\n    conversation_id: conversationId,\n    user_id: userId,\n    user_role: userRole\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "109f7d31-a749-4a72-a05e-dcc72e472f0a",
+      "name": "Validate Get My Properties Request"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.valid }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "valid"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.valid }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "false",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "invalid"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        128
+      ],
+      "id": "627938e1-10dd-473a-9f4b-56ca3d419c2a",
+      "name": "Validation Gate"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $json || {};\n\nreturn [{\n  json: {\n    success: false,\n    action: 'get_my_properties',\n    status: 'error',\n    property_count: 0,\n    properties: [],\n    message: 'I could not retrieve your properties because the request is invalid.',\n    errors: Array.isArray(input.errors) ? input.errors : [],\n    request_id: input.request_id || null,\n    conversation_id: input.conversation_id || null,\n    user_id: input.user_id || null,\n    user_role: input.user_role || null\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        224
+      ],
+      "id": "c9b0caf7-a9ae-4489-bf78-967d834c7024",
+      "name": "Prepare Validation Error Response"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblilDLeL70CUu6xA",
+          "mode": "list",
+          "cachedResultName": "Properties",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblilDLeL70CUu6xA"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        704,
+        0
+      ],
+      "id": "2ed5d1d6-c90a-492f-85de-56eaefc85d76",
+      "name": "Search Properties"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// FILTER MY PROPERTIES\n// Security boundary: return only records owned by user_id.\n// ============================================================\n\nconst input = $('Validate Get My Properties Request').first().json;\nconst items = $input.all();\n\nconst userId = String(input.user_id || '').trim();\n\nfunction fieldValue(item, key) {\n  const fields = item.json?.fields;\n  if (fields && Object.prototype.hasOwnProperty.call(fields, key)) {\n    return fields[key];\n  }\n  return item.json?.[key];\n}\n\nconst properties = [];\n\nfor (const item of items) {\n  const ownerUserId = String(fieldValue(item, 'owner_user_id') ?? '').trim();\n\n  if (!ownerUserId || ownerUserId !== userId) {\n    continue;\n  }\n\n  properties.push({\n    property_id: fieldValue(item, 'property_id') ?? null,\n    owner_user_id: ownerUserId,\n    owner_role: fieldValue(item, 'owner_role') ?? null,\n    verification_status: fieldValue(item, 'verification_status') ?? null,\n    listing_status: fieldValue(item, 'listing_status') ?? null,\n    project_name: fieldValue(item, 'project_name') ?? null,\n    builder: fieldValue(item, 'builder') ?? null,\n    property_type: fieldValue(item, 'property_type') ?? null,\n    location: fieldValue(item, 'location') ?? null,\n    city: fieldValue(item, 'city') ?? null,\n    bedrooms: fieldValue(item, 'bedrooms') ?? null,\n    bathrooms: fieldValue(item, 'bathrooms') ?? null,\n    carpet_area_sqft: fieldValue(item, 'carpet_area_sqft') ?? null,\n    price: fieldValue(item, 'price') ?? null,\n    possession: fieldValue(item, 'possession') ?? null,\n    parking: fieldValue(item, 'parking') ?? null,\n    floor: fieldValue(item, 'floor') ?? null,\n    total_floors: fieldValue(item, 'total_floors') ?? null,\n    amenities: fieldValue(item, 'amenities') ?? null,\n    rera_status: fieldValue(item, 'rera_status') ?? null,\n    furnished_status: fieldValue(item, 'furnished_status') ?? null,\n    last_verified: fieldValue(item, 'last_verified') ?? null,\n    description: fieldValue(item, 'description') ?? null,\n    created_at: fieldValue(item, 'created_at') ?? null,\n    updated_at: fieldValue(item, 'updated_at') ?? null\n  });\n}\n\nproperties.sort((a, b) =>\n  String(a.property_id || '').localeCompare(\n    String(b.property_id || ''),\n    undefined,\n    { numeric: true }\n  )\n);\n\nreturn [{\n  json: {\n    success: true,\n    action: 'get_my_properties',\n    request_id: input.request_id || null,\n    conversation_id: input.conversation_id || null,\n    user_id: userId,\n    user_role: input.user_role || 'seller',\n    property_count: properties.length,\n    properties\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        0
+      ],
+      "id": "0f159b78-0f80-459f-9bcb-6bd520db07f9",
+      "name": "Filter My Properties"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// PREPARE GET MY PROPERTIES RESPONSE\n// ============================================================\n\nconst input = $json || {};\nconst properties = Array.isArray(input.properties) ? input.properties : [];\n\nreturn [{\n  json: {\n    success: true,\n    status: 'success',\n    action: 'get_my_properties',\n    property_count: properties.length,\n    message: properties.length\n      ? `Found ${properties.length} property${properties.length === 1 ? '' : 'ies'} belonging to you.`\n      : 'You do not have any properties listed yet.',\n    request_id: input.request_id || null,\n    conversation_id: input.conversation_id || null,\n    user_id: input.user_id || null,\n    user_role: input.user_role || null,\n    properties\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1184,
+        0
+      ],
+      "id": "3e23460a-0b9d-42a4-9ffd-cc5bb6ba7ab6",
+      "name": "Prepare Get My Properties Response"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate Get My Properties Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Get My Properties Request": {
+      "main": [
+        [
+          {
+            "node": "Validation Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation Gate": {
+      "main": [
+        [
+          {
+            "node": "Search Properties",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Validation Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Properties": {
+      "main": [
+        [
+          {
+            "node": "Filter My Properties",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter My Properties": {
+      "main": [
+        [
+          {
+            "node": "Prepare Get My Properties Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "e89273ba-8694-4b21-b1d1-cadd6e7fe409",
+  "meta": {
+    "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
+  },
+  "nodeGroups": [],
+  "id": "sQUzNst7ryZtnm8b",
+  "tags": []
+}

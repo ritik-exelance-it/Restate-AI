@@ -1,0 +1,804 @@
+{
+  "name": "RESTATE AI - Property management - Change Listing Status",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "8c7e05d1-53cb-4cef-b6ae-55a11f240dcc",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1568,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst errors = [];\n\nconst user_id = input.user_id ?? null;\nconst user_role = input.user_role ?? null;\nconst request_id = input.request_id ?? null;\nconst conversation_id = input.conversation_id ?? null;\nconst property_id = input.property_id ?? input.Property_ID ?? input.propertyId ?? null;\nconst rawStatus = input.listing_status ?? input.status ?? input.new_status ?? null;\n\nif (!user_id) errors.push('user_id is required');\nif (!user_role) errors.push('user_role is required');\nif (user_role !== 'seller') errors.push('user_role must be seller');\nif (!request_id) errors.push('request_id is required');\nif (!conversation_id) errors.push('conversation_id is required');\nif (!property_id) errors.push('property_id is required');\nif (!rawStatus) errors.push('listing_status is required');\n\nconst requested_status = String(rawStatus || '')\n  .trim()\n  .toUpperCase()\n  .replace(/\\s+/g, '_');\n\nconst allowedStatuses = [\n  'DRAFT',\n  'PENDING_VERIFICATION',\n  'AVAILABLE',\n  'RESERVED',\n  'SOLD',\n  'INACTIVE'\n];\n\nif (rawStatus && !allowedStatuses.includes(requested_status)) {\n  errors.push(`Invalid listing_status. Allowed values: ${allowedStatuses.join(', ')}`);\n}\n\nreturn [{json:{\n  success: errors.length === 0,\n  valid: errors.length === 0,\n  status: errors.length === 0 ? 'valid' : 'error',\n  action: 'change_listing_status',\n  errors,\n  user_id,\n  user_role,\n  request_id,\n  conversation_id,\n  property_id,\n  requested_status\n}}];"
+      },
+      "id": "0d14d410-06e4-44a1-9bac-b048067902d0",
+      "name": "Validate Listing Status Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1344,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.valid }}",
+                    "rightValue": true,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "valid"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.valid }}",
+                    "rightValue": false,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "false"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "invalid"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "981bad8a-a551-49d0-a404-637dbb20b787",
+      "name": "Validation Gate",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -1120,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\nreturn [{json:{\n  success:false,status:'error',action:'change_listing_status',status_changed:false,\n  property_id:d.property_id ?? null,user_id:d.user_id ?? null,\n  request_id:d.request_id ?? null,conversation_id:d.conversation_id ?? null,\n  message:'I could not change the listing status because the request is invalid.',\n  errors:d.errors ?? ['Invalid request.']\n}}];"
+      },
+      "id": "de566d99-e930-4e95-86d2-b0ec5667940b",
+      "name": "Prepare Validation Error Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -896,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblilDLeL70CUu6xA",
+          "mode": "list",
+          "cachedResultName": "Properties"
+        },
+        "options": {}
+      },
+      "id": "1ec2ae19-47d8-46f9-8c0b-bc42c79b4363",
+      "name": "Search Properties",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -896,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const request = $('Validate Listing Status Request').first().json;\nconst rows = $input.all().map(item => item.json.fields || item.json);\n\nconst current = rows.find(p =>\n  String(p.property_id ?? '') === String(request.property_id ?? '')\n);\n\nif (!current) {\n  return [{json:{\n    ...request,\n    success:false,\n    status:'not_found',\n    property_found:false,\n    authorized:true,\n    status_changed:false,\n    message:`Property ${request.property_id} was not found.`,\n    errors:[`Property ${request.property_id} was not found.`]\n  }}];\n}\n\nif (String(current.owner_user_id ?? '') !== String(request.user_id ?? '')) {\n  return [{json:{\n    ...request,\n    success:false,\n    status:'forbidden',\n    property_found:true,\n    authorized:false,\n    status_changed:false,\n    message:'You are not authorized to change the status of this property.',\n    errors:['Property belongs to another user.']\n  }}];\n}\n\nconst current_status = String(current.listing_status ?? '')\n  .trim()\n  .toUpperCase()\n  .replace(/\\s+/g, '_');\n\nreturn [{json:{\n  ...request,\n  success:true,\n  property_found:true,\n  authorized:true,\n  current_property:current,\n  current_status\n}}];"
+      },
+      "id": "6b44a52f-23b4-44fa-92bc-1f210bc23eb5",
+      "name": "Find Property & Check Ownership",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -672,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nif (!d.success || !d.authorized || !d.property_found) return [{json:d}];\n\nconst transitions = {\n  DRAFT: ['PENDING_VERIFICATION'],\n  PENDING_VERIFICATION: ['DRAFT'],\n  AVAILABLE: ['RESERVED','SOLD','INACTIVE'],\n  RESERVED: ['AVAILABLE','SOLD'],\n  SOLD: ['INACTIVE'],\n  INACTIVE: []\n};\n\nconst from = d.current_status;\nconst to = d.requested_status;\n\nif (!transitions[from]) {\n  return [{json:{\n    ...d,\n    success:false,\n    status:'invalid_transition',\n    status_changed:false,\n    message:`Current listing status '${from || 'UNKNOWN'}' is not recognized.`,\n    errors:['Current listing status is invalid.']\n  }}];\n}\n\nif (from === to) {\n  return [{json:{\n    ...d,\n    success:false,\n    status:'no_change',\n    status_changed:false,\n    message:`Property ${d.property_id} is already ${to}.`,\n    errors:[`Property is already ${to}.`]\n  }}];\n}\n\nif (!transitions[from].includes(to)) {\n  return [{json:{\n    ...d,\n    success:false,\n    status:'invalid_transition',\n    status_changed:false,\n    message:`Status change from ${from} to ${to} is not allowed.`,\n    errors:[`Allowed next status from ${from}: ${transitions[from].join(', ') || 'none'}.`]\n  }}];\n}\n\nif (to === 'AVAILABLE') {\n  const verification = String(d.current_property.verification_status ?? '')\n    .trim()\n    .toUpperCase();\n\n  if (verification !== 'VERIFIED') {\n    return [{json:{\n      ...d,\n      success:false,\n      status:'verification_required',\n      status_changed:false,\n      message:'The property must be verified before it can become AVAILABLE.',\n      errors:['verification_status must be Verified before listing_status can become AVAILABLE.']\n    }}];\n  }\n}\n\nreturn [{json:{\n  ...d,\n  success:true,\n  status:'ready_to_update',\n  status_changed:false,\n  next_status:to\n}}];"
+      },
+      "id": "d6d19657-414d-4d99-8ded-107955cbfe09",
+      "name": "Validate Status Transition",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "ready_to_update",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ready"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "ready_to_update",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEquals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "blocked"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "764d8b9c-cc74-4f71-8636-8fae8a848ad9",
+      "name": "Status Update Gate",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -224,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nreturn [{\n  json: {\n    success: false,\n    status: d.status || 'update_blocked',\n    action: 'change_listing_status',\n    status_changed: false,\n    property_id: d.property_id ?? null,\n    user_id: d.user_id ?? null,\n    request_id: d.request_id ?? null,\n    conversation_id: d.conversation_id ?? null,\n    previous_listing_status: d.current_status ?? null,\n    requested_listing_status: d.requested_status ?? null,\n    actual_listing_status: d.current_property?.listing_status ?? null,\n    message: d.message || 'The listing status was not changed.',\n    errors: d.errors ?? []\n  }\n}];"
+      },
+      "id": "85746c07-ef2f-4be5-b072-5e04e4f57591",
+      "name": "Prepare Blocked Status Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nif (d.status !== 'ready_to_update' || !d.authorized || !d.property_found) {\n  return [];\n}\n\nreturn [{\n  json: {\n    ...d,\n    property_id: d.property_id,\n    new_listing_status: d.next_status,\n    updated_at: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "f49fa08a-ed37-4d57-a961-3aa60966ad5a",
+      "name": "Prepare Status Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblilDLeL70CUu6xA",
+          "mode": "list",
+          "cachedResultName": "Properties"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "property_id": "={{ $json.property_id }}",
+            "listing_status": "={{ ({\n  'DRAFT':'DRAFT',\n  'PENDING_VERIFICATION':'PENDING VERIFICATION',\n  'AVAILABLE':'AVAILABLE',\n  'RESERVED':'RESERVED',\n  'SOLD':'SOLD',\n  'INACTIVE':'INACTIVE'\n}[$json.new_listing_status] || '') }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "matchingColumns": [
+            "property_id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "property_id",
+              "displayName": "property_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "owner_user_id",
+              "displayName": "owner_user_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "owner_role",
+              "displayName": "owner_role",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "verification_status",
+              "displayName": "verification_status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Pending",
+                  "value": "Pending"
+                },
+                {
+                  "name": "Verified",
+                  "value": "Verified"
+                },
+                {
+                  "name": "Rejected",
+                  "value": "Rejected"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "project_name",
+              "displayName": "project_name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "builder",
+              "displayName": "builder",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "property_type",
+              "displayName": "property_type",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Apartment",
+                  "value": "Apartment"
+                },
+                {
+                  "name": "Villa",
+                  "value": "Villa"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "listing_status",
+              "displayName": "listing_status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "AVAILABLE",
+                  "value": "AVAILABLE"
+                },
+                {
+                  "name": "SOLD",
+                  "value": "SOLD"
+                },
+                {
+                  "name": "RESERVED",
+                  "value": "RESERVED"
+                },
+                {
+                  "name": "DRAFT",
+                  "value": "DRAFT"
+                },
+                {
+                  "name": "PENDING VERIFICATION",
+                  "value": "PENDING VERIFICATION"
+                },
+                {
+                  "name": "",
+                  "value": ""
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "location",
+              "displayName": "location",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "city",
+              "displayName": "city",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "bedrooms",
+              "displayName": "bedrooms",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "bathrooms",
+              "displayName": "bathrooms",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "carpet_area_sqft",
+              "displayName": "carpet_area_sqft",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "price",
+              "displayName": "price",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "possession",
+              "displayName": "possession",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "READY_TO_MOVE",
+                  "value": "READY_TO_MOVE"
+                },
+                {
+                  "name": "UNDER_CONSTRUCTION",
+                  "value": "UNDER_CONSTRUCTION"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "parking",
+              "displayName": "parking",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "floor",
+              "displayName": "floor",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "total_floors",
+              "displayName": "total_floors",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "amenities",
+              "displayName": "amenities",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "rera_status",
+              "displayName": "rera_status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "REGISTERED",
+                  "value": "REGISTERED"
+                },
+                {
+                  "name": "PENDING_VERIFICATION",
+                  "value": "PENDING_VERIFICATION"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "furnished_status",
+              "displayName": "furnished_status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "SEMI_FURNISHED",
+                  "value": "SEMI_FURNISHED"
+                },
+                {
+                  "name": "UNFURNISHED",
+                  "value": "UNFURNISHED"
+                },
+                {
+                  "name": "FULLY_FURNISHED",
+                  "value": "FULLY_FURNISHED"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_verified",
+              "displayName": "last_verified",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "description",
+              "displayName": "description",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "id": "be6f79ae-2e35-4dc9-aa0d-7c62a3f2994d",
+      "name": "Update Listing Status in Airtable",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Prepare Status Update').first().json;\nconst updated = $json.fields || $json;\nconst actualStatus = updated.listing_status ?? null;\n\nconst normalize = v => String(v ?? '').trim().toUpperCase().replace(/\\s+/g, '_');\nconst success = normalize(actualStatus) === normalize(d.next_status);\n\nreturn [{json:{\n  success,\n  status: success ? 'success' : 'update_failed',\n  action:'change_listing_status',\n  status_changed:success,\n  property_id:d.property_id,\n  user_id:d.user_id,\n  request_id:d.request_id,\n  conversation_id:d.conversation_id,\n  previous_listing_status:d.current_status,\n  requested_listing_status:d.next_status,\n  actual_listing_status:actualStatus,\n  message:success\n    ? `Property ${d.property_id} listing status changed from ${d.current_status} to ${actualStatus}.`\n    : `Property ${d.property_id} listing status update could not be confirmed.`,\n  property:updated,\n  errors:success ? [] : ['Airtable did not confirm the requested listing status.']\n}}];"
+      },
+      "id": "86ab3f29-119e-4cc1-8975-739617c00cad",
+      "name": "Prepare Listing Status Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate Listing Status Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Listing Status Request": {
+      "main": [
+        [
+          {
+            "node": "Validation Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation Gate": {
+      "main": [
+        [
+          {
+            "node": "Search Properties",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Validation Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Properties": {
+      "main": [
+        [
+          {
+            "node": "Find Property & Check Ownership",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Property & Check Ownership": {
+      "main": [
+        [
+          {
+            "node": "Validate Status Transition",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Status Transition": {
+      "main": [
+        [
+          {
+            "node": "Status Update Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Status Update": {
+      "main": [
+        [
+          {
+            "node": "Update Listing Status in Airtable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Listing Status in Airtable": {
+      "main": [
+        [
+          {
+            "node": "Prepare Listing Status Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status Update Gate": {
+      "main": [
+        [
+          {
+            "node": "Prepare Status Update",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Blocked Status Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "26caebfb-e900-4b0c-81ee-59be28b0eb8d",
+  "meta": {
+    "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
+  },
+  "nodeGroups": [],
+  "id": "2a0FwoDC7d61Qa66",
+  "tags": []
+}

@@ -1,0 +1,856 @@
+{
+  "name": "RESTATE AI - Property management - Add Property",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1312,
+        96
+      ],
+      "id": "885575d2-ef4a-4b62-9e48-1ab91ae87786",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// RESTATE AI — ADD PROPERTY\n// 1. VALIDATE + NORMALIZE INPUT SHAPE\n// ============================================================\n\nconst input = $json || {};\n\nfunction text(v) {\n  return v === undefined || v === null ? '' : String(v).trim();\n}\n\nfunction pick(obj, keys) {\n  for (const key of keys) {\n    const v = obj?.[key];\n    if (v !== undefined && v !== null && text(v) !== '') return v;\n  }\n  return undefined;\n}\n\nfunction numberOrNull(v) {\n  if (v === undefined || v === null || text(v) === '') return null;\n  const n = Number(v);\n  return Number.isFinite(n) ? n : null;\n}\n\nfunction list(v) {\n  if (Array.isArray(v)) return v.map(text).filter(Boolean);\n  if (typeof v === 'string') return v.split(/[;,]/).map(text).filter(Boolean);\n  return [];\n}\n\nconst source = (\n  input.property &&\n  typeof input.property === 'object' &&\n  !Array.isArray(input.property)\n) ? input.property : input;\n\nconst user_id = text(input.user_id);\nconst user_role = text(input.user_role).toLowerCase();\nconst request_id = text(input.request_id);\nconst conversation_id = text(input.conversation_id);\nconst user_message = text(input.user_message);\n\nconst suppliedPropertyId = text(\n  pick(source, ['property_id', 'Property_ID', 'propertyId']) ??\n  input.property_id\n);\n\nconst project_name = text(pick(source, ['project_name', 'Project', 'project', 'name']));\nconst builder = text(pick(source, ['builder', 'Builder', 'developer', 'Developer']));\nconst rawType = text(pick(source, ['property_type', 'Type', 'type']));\nconst location = text(pick(source, ['location', 'Location']));\nconst city = text(pick(source, ['city', 'City']));\nconst bedrooms = numberOrNull(pick(source, ['bedrooms', 'Bedrooms']));\nconst bathrooms = numberOrNull(pick(source, ['bathrooms', 'Bathrooms']));\nconst carpet_area_sqft = numberOrNull(pick(source, ['carpet_area_sqft', 'Area', 'area']));\nconst price = numberOrNull(pick(source, ['price', 'Price']));\nconst possession = text(pick(source, ['possession', 'Possession'])).toUpperCase();\nconst parking = numberOrNull(pick(source, ['parking', 'Parking']));\nconst floor = numberOrNull(pick(source, ['floor', 'Floor']));\nconst total_floors = numberOrNull(pick(source, ['total_floors', 'Total_Floors', 'Total Floors', 'totalFloors']));\nconst amenities = list(pick(source, ['amenities', 'Amenities']));\nconst rera_status = text(pick(source, ['rera_status', 'RERA', 'rera'])).toUpperCase();\nconst furnished_status = text(pick(source, ['furnished_status', 'Furnished_Status', 'furnished'])).toUpperCase();\nconst description = text(pick(source, ['description', 'Description']));\n\nconst errors = [];\n\nif (!user_id) errors.push('user_id is required');\nif (user_role !== 'seller') errors.push('user_role must be seller');\nif (!request_id) errors.push('request_id is required');\nif (!conversation_id) errors.push('conversation_id is required');\n\nif (!project_name) errors.push('project_name is required');\nif (!rawType) errors.push('property_type is required');\nif (rawType && !['apartment', 'villa'].includes(rawType.toLowerCase())) {\n  errors.push('property_type must be Apartment or Villa');\n}\nif (!location) errors.push('location is required');\nif (!city) errors.push('city is required');\n\nif (bedrooms === null || bedrooms < 1) errors.push('bedrooms must be a valid number greater than 0');\nif (bathrooms === null || bathrooms < 1) errors.push('bathrooms must be a valid number greater than 0');\nif (carpet_area_sqft === null || carpet_area_sqft <= 0) errors.push('carpet_area_sqft must be a valid number greater than 0');\nif (price === null || price <= 0) errors.push('price must be a valid number greater than 0');\n\nif (parking !== null && parking < 0) errors.push('parking cannot be negative');\nif (floor !== null && floor < 0) errors.push('floor cannot be negative');\nif (total_floors !== null && total_floors < 1) errors.push('total_floors must be greater than 0');\nif (floor !== null && total_floors !== null && floor > total_floors) {\n  errors.push('floor cannot be greater than total_floors');\n}\n\nif (possession && !['READY_TO_MOVE', 'UNDER_CONSTRUCTION'].includes(possession)) {\n  errors.push('possession must be READY_TO_MOVE or UNDER_CONSTRUCTION');\n}\nif (rera_status && !['REGISTERED', 'PENDING_VERIFICATION'].includes(rera_status)) {\n  errors.push('rera_status must be REGISTERED or PENDING_VERIFICATION');\n}\nif (furnished_status && !['SEMI_FURNISHED', 'UNFURNISHED', 'FULLY_FURNISHED'].includes(furnished_status)) {\n  errors.push('furnished_status must be SEMI_FURNISHED, UNFURNISHED, or FULLY_FURNISHED');\n}\n\nconst property = {\n  property_id: suppliedPropertyId || null,\n  project_name,\n  builder,\n  property_type: rawType ? rawType.charAt(0).toUpperCase() + rawType.slice(1).toLowerCase() : '',\n  location,\n  city,\n  bedrooms,\n  bathrooms,\n  carpet_area_sqft,\n  price,\n  possession: possession || 'READY_TO_MOVE',\n  parking: parking === null ? 0 : parking,\n  floor,\n  total_floors,\n  amenities,\n  rera_status: rera_status || 'PENDING_VERIFICATION',\n  furnished_status: furnished_status || 'UNFURNISHED',\n  description,\n};\n\nif (errors.length) {\n  return [{\n    json: {\n      success: false,\n      valid: false,\n      errors,\n      property_id: suppliedPropertyId || null,\n      request_id: request_id || null,\n      conversation_id: conversation_id || null,\n      user_id: user_id || null,\n      user_role: user_role || null,\n      user_message,\n      property,\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    success: true,\n    valid: true,\n    errors: [],\n    property_id: suppliedPropertyId || null,\n    request_id,\n    conversation_id,\n    user_id,\n    user_role,\n    user_message,\n    property,\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1088,
+        96
+      ],
+      "id": "c72043a8-40ab-47e1-9766-ef562786a887",
+      "name": "Validate Add Property Request"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.valid }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "valid"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.valid }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "false",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "invalid"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -1056,
+        368
+      ],
+      "id": "1c6e7f55-ce6f-4c97-bd3e-fe2fb01f4db7",
+      "name": "Validation Gate"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// RESTATE AI — ADD PROPERTY\n// 0. VALIDATION ERROR RESPONSE\n// ============================================================\n\nconst input = $json || {};\n\nreturn [{\n  json: {\n    status: 'error',\n    action: 'add_property',\n    property_created: false,\n    message: 'The property could not be added because the request is invalid.',\n    errors: Array.isArray(input.errors) ? input.errors : ['Invalid property request'],\n    request_id: input.request_id || null,\n    conversation_id: input.conversation_id || null,\n    user_id: input.user_id || null,\n    user_role: input.user_role || null,\n    property_id: input.property_id || null,\n    property: input.property || null,\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -800,
+        384
+      ],
+      "id": "cf421ffe-78f7-4b29-81b7-fbcad712fe4d",
+      "name": "Prepare Validation Error Response"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// RESTATE AI — ADD PROPERTY\n// 2. CANONICAL NORMALIZATION\n// ============================================================\n\nconst input = $json || {};\n\nfunction text(v) {\n  return v === undefined || v === null ? '' : String(v).trim();\n}\nfunction num(v) {\n  if (v === undefined || v === null || text(v) === '') return null;\n  const n = Number(v);\n  return Number.isFinite(n) ? n : null;\n}\nfunction amenities(v) {\n  if (Array.isArray(v)) return v.map(text).filter(Boolean);\n  if (typeof v === 'string') return v.split(/[;,]/).map(text).filter(Boolean);\n  return [];\n}\n\nconst p = (\n  input.property &&\n  typeof input.property === 'object' &&\n  !Array.isArray(input.property)\n) ? input.property : input;\n\nconst property_id = text(p.property_id) || text(input.property_id) || null;\n\nconst property = {\n  property_id,\n  project_name: text(p.project_name),\n  builder: text(p.builder),\n  property_type: text(p.property_type).toLowerCase() === 'villa' ? 'Villa' : 'Apartment',\n  location: text(p.location),\n  city: text(p.city),\n  bedrooms: num(p.bedrooms),\n  bathrooms: num(p.bathrooms),\n  carpet_area_sqft: num(p.carpet_area_sqft),\n  price: num(p.price),\n  possession: text(p.possession).toUpperCase() || 'READY_TO_MOVE',\n  parking: num(p.parking) ?? 0,\n  floor: num(p.floor),\n  total_floors: num(p.total_floors),\n  amenities: amenities(p.amenities),\n  rera_status: text(p.rera_status).toUpperCase() || 'PENDING_VERIFICATION',\n  furnished_status: text(p.furnished_status).toUpperCase() || 'UNFURNISHED',\n  description: text(p.description),\n};\n\nreturn [{\n  json: {\n    success: true,\n    valid: input.valid === true,\n    errors: Array.isArray(input.errors) ? input.errors : [],\n    property_id,\n    request_id: text(input.request_id) || null,\n    conversation_id: text(input.conversation_id) || null,\n    user_id: text(input.user_id) || null,\n    user_role: text(input.user_role).toLowerCase() || null,\n    user_message: text(input.user_message),\n    property,\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -864,
+        96
+      ],
+      "id": "15c42f4f-fc87-4fa5-acfb-d6132754a7c0",
+      "name": "Normalize Property Data"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// RESTATE AI — ADD PROPERTY\n// 3. DETERMINISTIC DUPLICATE CHECK\n// ============================================================\n\nconst records = $('Search records').all();\nconst normalized = $('Normalize Property Data').first().json;\nconst p = normalized.property || {};\n\nfunction text(v) {\n  return String(v ?? '').trim().toLowerCase().replace(/\\s+/g, ' ');\n}\nfunction num(v) {\n  if (v === undefined || v === null || v === '') return null;\n  const n = Number(v);\n  return Number.isFinite(n) ? n : null;\n}\n\nconst incoming = {\n  project_name: text(p.project_name),\n  builder: text(p.builder),\n  property_type: text(p.property_type),\n  location: text(p.location),\n  city: text(p.city),\n  bedrooms: num(p.bedrooms),\n  bathrooms: num(p.bathrooms),\n  carpet_area_sqft: num(p.carpet_area_sqft),\n  price: num(p.price),\n  floor: num(p.floor),\n  total_floors: num(p.total_floors),\n};\n\nlet duplicate = null;\n\nfor (const item of records) {\n  const f = item.json?.fields || item.json || {};\n  const existingId = text(f.property_id);\n  if (!existingId) continue;\n\n  const existing = {\n    project_name: text(f.project_name),\n    builder: text(f.builder),\n    property_type: text(f.property_type),\n    location: text(f.location),\n    city: text(f.city),\n    bedrooms: num(f.bedrooms),\n    bathrooms: num(f.bathrooms),\n    carpet_area_sqft: num(f.carpet_area_sqft),\n    price: num(f.price),\n    floor: num(f.floor),\n    total_floors: num(f.total_floors),\n  };\n\n  // Required identity fields.\n  const sameCore =\n    incoming.project_name === existing.project_name &&\n    incoming.property_type === existing.property_type &&\n    incoming.location === existing.location &&\n    incoming.city === existing.city &&\n    incoming.bedrooms === existing.bedrooms &&\n    incoming.bathrooms === existing.bathrooms &&\n    incoming.carpet_area_sqft === existing.carpet_area_sqft &&\n    incoming.price === existing.price;\n\n  // Optional fields only constrain a duplicate when supplied.\n  const sameBuilder = !incoming.builder || incoming.builder === existing.builder;\n  const sameFloor = incoming.floor === null || incoming.floor === existing.floor;\n  const sameTotalFloors =\n    incoming.total_floors === null ||\n    incoming.total_floors === existing.total_floors;\n\n  if (sameCore && sameBuilder && sameFloor && sameTotalFloors) {\n    duplicate = {\n      property_id: f.property_id ?? null,\n      project_name: f.project_name ?? null,\n      builder: f.builder ?? null,\n      property_type: f.property_type ?? null,\n      location: f.location ?? null,\n      city: f.city ?? null,\n      bedrooms: f.bedrooms ?? null,\n      bathrooms: f.bathrooms ?? null,\n      carpet_area_sqft: f.carpet_area_sqft ?? null,\n      price: f.price ?? null,\n      floor: f.floor ?? null,\n      total_floors: f.total_floors ?? null,\n      listing_status: f.listing_status ?? null,\n      verification_status: f.verification_status ?? null,\n    };\n    break;\n  }\n}\n\nreturn [{\n  json: {\n    success: true,\n    duplicate_found: Boolean(duplicate),\n    duplicate,\n    // This is only the incoming ID. It is never authoritative for creation.\n    property_id: normalized.property_id || null,\n    request_id: normalized.request_id || null,\n    conversation_id: normalized.conversation_id || null,\n    user_id: normalized.user_id || null,\n    user_role: normalized.user_role || null,\n    user_message: normalized.user_message || '',\n    property: p,\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -416,
+        96
+      ],
+      "id": "76bac6db-789a-4689-a6c8-06a2d409f16b",
+      "name": "Check Duplicate Property"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// RESTATE AI — ADD PROPERTY\n// 4A. DUPLICATE RESPONSE\n// ============================================================\n\nconst input = $json || {};\nconst duplicate = input.duplicate || null;\n\nreturn [{\n  json: {\n    status: 'duplicate',\n    action: 'add_property',\n    property_created: false,\n    message: duplicate?.property_id\n      ? `This property already exists in your listings as ${duplicate.property_id}. I did not create a duplicate.`\n      : 'This property already appears to exist in your listings. I did not create a duplicate.',\n    request_id: input.request_id || null,\n    conversation_id: input.conversation_id || null,\n    user_id: input.user_id || null,\n    user_role: input.user_role || null,\n    property_id: duplicate?.property_id || null,\n    property: duplicate || input.property || null,\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "57c14fad-7f4d-4555-9b16-311b44f99444",
+      "name": "Prepare Duplicate Response"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// RESTATE AI — ADD PROPERTY\n// 4B. AUTHORITATIVE PROPERTY ID GENERATION\n// ============================================================\n\n// Never trust an ID supplied by the caller.\n// Search records is the live Airtable snapshot for this execution.\nconst records = $('Search records').all();\nconst normalized = $('Normalize Property Data').first().json;\nconst sourceProperty = normalized.property || {};\n\nlet maxNumber = 0;\n\nfor (const item of records) {\n  const f = item.json?.fields || item.json || {};\n  const id = String(f.property_id ?? '').trim().toUpperCase();\n  const match = id.match(/^P(\\d+)$/);\n  if (!match) continue;\n\n  const n = Number(match[1]);\n  if (Number.isInteger(n) && n > maxNumber) maxNumber = n;\n}\n\nconst newPropertyId = `P${String(maxNumber + 1).padStart(3, '0')}`;\n\nconst property = {\n  ...sourceProperty,\n  property_id: newPropertyId,\n};\n\nreturn [{\n  json: {\n    success: true,\n    valid: true,\n    errors: [],\n    request_id: normalized.request_id || null,\n    conversation_id: normalized.conversation_id || null,\n    user_id: normalized.user_id || null,\n    user_role: normalized.user_role || null,\n    user_message: normalized.user_message || '',\n    property_id: newPropertyId,\n    listing_status: 'DRAFT',\n    verification_status: 'Pending',\n    property,\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        16,
+        160
+      ],
+      "id": "e4ebd494-d064-4393-bc9f-abb486d117a1",
+      "name": "Generate Property ID"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// RESTATE AI — ADD PROPERTY\n// 6. FINAL SUCCESS RESPONSE\n// ============================================================\n\nconst source = $('Generate Property ID').first().json;\nconst created = $json?.fields || $json || {};\nconst p = source.property || {};\n\nconst createdId = String(\n  created.property_id ||\n  source.property_id ||\n  p.property_id ||\n  ''\n).trim();\n\nreturn [{\n  json: {\n    status: 'success',\n    action: 'add_property',\n    property_created: true,\n    message: `Property ${createdId} has been created successfully as a draft. It is pending verification and is not yet active for buyer search.`,\n    request_id: source.request_id || null,\n    conversation_id: source.conversation_id || null,\n    user_id: source.user_id || null,\n    user_role: source.user_role || null,\n    property_id: createdId || null,\n    property: {\n      ...p,\n      property_id: createdId || p.property_id || null,\n      listing_status: created.listing_status || source.listing_status || 'DRAFT',\n      verification_status: created.verification_status || source.verification_status || 'Pending',\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        96
+      ],
+      "id": "61d4bfcb-3548-4adb-8943-c49b742483fd",
+      "name": "Prepare Add Property Response"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblilDLeL70CUu6xA",
+          "mode": "list",
+          "cachedResultName": "Properties",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblilDLeL70CUu6xA"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "property_id": "={{ $json.property_id }}",
+            "owner_user_id": "={{ $json.user_id }}",
+            "owner_role": "={{ $json.user_role }}",
+            "verification_status": "={{ $json.verification_status }}",
+            "created_at": "={{ $now }}",
+            "updated_at": "={{ $now }}",
+            "project_name": "={{ $json.property.project_name }}",
+            "builder": "={{ $json.property.builder }}",
+            "property_type": "={{ $json.property.property_type }}",
+            "listing_status": "={{ $json.listing_status }}",
+            "location": "={{ $json.property.location }}",
+            "city": "={{ $json.property.city }}",
+            "bedrooms": "={{ $json.property.bedrooms }}",
+            "bathrooms": "={{ $json.property.bathrooms }}",
+            "carpet_area_sqft": "={{ $json.property.carpet_area_sqft }}",
+            "price": "={{ $json.property.price }}",
+            "possession": "={{ $json.property.possession }}",
+            "parking": "={{ $json.property.parking }}",
+            "floor": "={{ $json.property.floor }}",
+            "total_floors": "={{ $json.property.total_floors }}",
+            "amenities": "={{ Array.isArray($json.property.amenities) ? $json.property.amenities.join('; ') : ($json.property.amenities || '') }}",
+            "rera_status": "={{ $json.property.rera_status }}",
+            "furnished_status": "={{ $json.property.furnished_status }}",
+            "last_verified": "={{ null }}",
+            "description": "={{ $json.property.description }}"
+          },
+          "matchingColumns": [
+            "property_id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "property_id",
+              "displayName": "property_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "owner_user_id",
+              "displayName": "owner_user_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "owner_role",
+              "displayName": "owner_role",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "verification_status",
+              "displayName": "verification_status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Pending",
+                  "value": "Pending"
+                },
+                {
+                  "name": "Verified",
+                  "value": "Verified"
+                },
+                {
+                  "name": "Rejected",
+                  "value": "Rejected"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "project_name",
+              "displayName": "project_name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "builder",
+              "displayName": "builder",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "property_type",
+              "displayName": "property_type",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Apartment",
+                  "value": "Apartment"
+                },
+                {
+                  "name": "Villa",
+                  "value": "Villa"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "listing_status",
+              "displayName": "listing_status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "AVAILABLE",
+                  "value": "AVAILABLE"
+                },
+                {
+                  "name": "SOLD",
+                  "value": "SOLD"
+                },
+                {
+                  "name": "RESERVED",
+                  "value": "RESERVED"
+                },
+                {
+                  "name": "DRAFT",
+                  "value": "DRAFT"
+                },
+                {
+                  "name": "PENDING VERIFICATION",
+                  "value": "PENDING VERIFICATION"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "location",
+              "displayName": "location",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "city",
+              "displayName": "city",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "bedrooms",
+              "displayName": "bedrooms",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "bathrooms",
+              "displayName": "bathrooms",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "carpet_area_sqft",
+              "displayName": "carpet_area_sqft",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "price",
+              "displayName": "price",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "possession",
+              "displayName": "possession",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "READY_TO_MOVE",
+                  "value": "READY_TO_MOVE"
+                },
+                {
+                  "name": "UNDER_CONSTRUCTION",
+                  "value": "UNDER_CONSTRUCTION"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "parking",
+              "displayName": "parking",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "floor",
+              "displayName": "floor",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "total_floors",
+              "displayName": "total_floors",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "amenities",
+              "displayName": "amenities",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "rera_status",
+              "displayName": "rera_status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "REGISTERED",
+                  "value": "REGISTERED"
+                },
+                {
+                  "name": "PENDING_VERIFICATION",
+                  "value": "PENDING_VERIFICATION"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "furnished_status",
+              "displayName": "furnished_status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "SEMI_FURNISHED",
+                  "value": "SEMI_FURNISHED"
+                },
+                {
+                  "name": "UNFURNISHED",
+                  "value": "UNFURNISHED"
+                },
+                {
+                  "name": "FULLY_FURNISHED",
+                  "value": "FULLY_FURNISHED"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_verified",
+              "displayName": "last_verified",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "description",
+              "displayName": "description",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        256,
+        192
+      ],
+      "id": "51624ed7-0f5b-4a63-826b-b7e7edd0dbf0",
+      "name": "create property"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.duplicate_found }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    },
+                    "id": "6da624ba-5f4f-4c4f-af80-1a273ef512e0"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "duplicate exist"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "2f0a1338-3e98-445c-840d-71202455b7ba",
+                    "leftValue": "={{ $json.duplicate_found }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "false",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "no duplicates"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -224,
+        80
+      ],
+      "id": "a939ed07-f445-477e-8b0d-846f19404669",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblilDLeL70CUu6xA",
+          "mode": "list",
+          "cachedResultName": "Properties",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblilDLeL70CUu6xA"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -640,
+        96
+      ],
+      "id": "21e80b98-6e99-4cfd-9d89-e4b4314f9aff",
+      "name": "Search records"
+    }
+  ],
+  "pinData": {
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "request_id": "REQ-PM-MASTER-001",
+          "conversation_id": "pm-master-conv-001",
+          "action": "ADD_PROPERTY",
+          "user_id": "seller_test_001",
+          "user_role": "seller",
+          "lead_id": null,
+          "property_id": null,
+          "data": {
+            "title": "Master Workflow Test Property",
+            "property_type": "Apartment",
+            "city": "Surat",
+            "locality": "Vesu",
+            "price": 7500000,
+            "bedrooms": 3
+          }
+        }
+      }
+    ]
+  },
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate Add Property Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Add Property Request": {
+      "main": [
+        [
+          {
+            "node": "Validation Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Property Data": {
+      "main": [
+        [
+          {
+            "node": "Search records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Duplicate Property": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Property ID": {
+      "main": [
+        [
+          {
+            "node": "create property",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "create property": {
+      "main": [
+        [
+          {
+            "node": "Prepare Add Property Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Prepare Duplicate Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Property ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search records": {
+      "main": [
+        [
+          {
+            "node": "Check Duplicate Property",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation Gate": {
+      "main": [
+        [
+          {
+            "node": "Normalize Property Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Validation Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "43a6461c-e479-4c56-85f2-d9469cc0c5a8",
+  "meta": {
+    "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
+  },
+  "nodeGroups": [],
+  "id": "sbtL4YHJ4LDfpst9",
+  "tags": []
+}

@@ -1,0 +1,857 @@
+{
+  "name": "RESTATE AI - Property management - Update Property",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "f68304ce-fa60-4b1f-96e3-2101ef1ac3ec",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -672,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\n\nconst errors = [];\n\nconst user_id = input.user_id ?? null;\nconst user_role = input.user_role ?? null;\nconst request_id = input.request_id ?? null;\nconst conversation_id = input.conversation_id ?? null;\n\nconst property_id =\n  input.property_id ??\n  input.data?.property_id ??\n  input.Property_ID ??\n  input.propertyId ??\n  null;\n\nif (!user_id) errors.push('user_id is required');\nif (!user_role) errors.push('user_role is required');\n\nif (user_role !== 'seller') {\n  errors.push('user_role must be seller');\n}\n\nif (!request_id) {\n  errors.push('request_id is required');\n}\n\nif (!conversation_id) {\n  errors.push('conversation_id is required');\n}\n\nif (!property_id) {\n  errors.push('property_id is required');\n}\n\n// Fields that can NEVER be changed through this workflow.\nconst blocked = new Set([\n  'property_id',\n  'owner_user_id',\n  'owner_role',\n  'verification_status',\n  'listing_status',\n  'created_at',\n  'updated_at',\n  'last_verified'\n]);\n\n// IMPORTANT:\n// Main orchestration sends property changes inside `data`.\n// Also support `updates` for compatibility.\nlet rawUpdates = {};\n\nif (\n  input.updates &&\n  typeof input.updates === 'object' &&\n  !Array.isArray(input.updates)\n) {\n  rawUpdates = input.updates;\n} else if (\n  input.data &&\n  typeof input.data === 'object' &&\n  !Array.isArray(input.data)\n) {\n  rawUpdates = input.data;\n} else {\n  rawUpdates = { ...input };\n}\n\n// Never treat metadata as property fields.\nconst metadata = new Set([\n  'user_id',\n  'user_role',\n  'request_id',\n  'conversation_id',\n  'property_id',\n  'Property_ID',\n  'propertyId',\n  'updates',\n  'action',\n  'lead_id',\n  'validation'\n]);\n\nconst updates = {};\n\nfor (const [key, value] of Object.entries(rawUpdates)) {\n\n  if (metadata.has(key)) {\n    continue;\n  }\n\n  if (blocked.has(key)) {\n    errors.push(`${key} cannot be updated through this tool`);\n    continue;\n  }\n\n  // Do NOT discard numeric zero.\n  // parking: 0 is a valid value.\n  if (\n    value !== undefined &&\n    value !== null &&\n    !(typeof value === 'string' && value.trim() === '')\n  ) {\n    updates[key] = value;\n  }\n}\n\nif (Object.keys(updates).length === 0) {\n  errors.push('at least one property field must be provided for update');\n}\n\nreturn [\n  {\n    json: {\n      success: errors.length === 0,\n      valid: errors.length === 0,\n      status: errors.length === 0 ? 'valid' : 'error',\n      action: 'update_property',\n      errors,\n      property_id,\n      user_id,\n      user_role,\n      request_id,\n      conversation_id,\n      updates\n    }\n  }\n];"
+      },
+      "id": "0a88c297-c531-48f4-9124-201b41f50cbc",
+      "name": "Validate Update Property Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.valid }}",
+                    "rightValue": true,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "valid"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.valid }}",
+                    "rightValue": false,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "false"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "invalid"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9a22457b-5ea9-4025-8bc4-ef79e9fb7b0f",
+      "name": "Validation Gate",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -224,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\nreturn [{\n  json: {\n    success: false,\n    status: 'error',\n    action: 'update_property',\n    property_updated: false,\n    property_id: d.property_id ?? null,\n    user_id: d.user_id ?? null,\n    message: 'I could not update the property because the request is invalid.',\n    errors: d.errors ?? ['Invalid request.']\n  }\n}];"
+      },
+      "id": "7958a941-850c-46c6-9c0d-1d1eab362bde",
+      "name": "Prepare Validation Error Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nconst aliases = {\n  Project: 'project_name',\n  project: 'project_name',\n  name: 'project_name',\n\n  Builder: 'builder',\n  developer: 'builder',\n  Developer: 'builder',\n\n  Type: 'property_type',\n  type: 'property_type',\n\n  Location: 'location',\n  City: 'city',\n\n  Bedrooms: 'bedrooms',\n  Bathrooms: 'bathrooms',\n\n  Area: 'carpet_area_sqft',\n  area: 'carpet_area_sqft',\n\n  Price: 'price',\n  Parking: 'parking',\n  Floor: 'floor',\n\n  'Total Floors': 'total_floors',\n  Total_Floors: 'total_floors',\n  totalFloors: 'total_floors',\n\n  Amenities: 'amenities',\n  amenities_list: 'amenities',\n\n  Possession: 'possession',\n\n  RERA: 'rera_status',\n  rera: 'rera_status',\n\n  'Furnished Status': 'furnished_status',\n  furnished: 'furnished_status',\n\n  Description: 'description'\n};\n\nconst allowed = new Set([\n  'project_name',\n  'builder',\n  'property_type',\n  'location',\n  'city',\n  'bedrooms',\n  'bathrooms',\n  'carpet_area_sqft',\n  'price',\n  'possession',\n  'parking',\n  'floor',\n  'total_floors',\n  'amenities',\n  'rera_status',\n  'furnished_status',\n  'description'\n]);\n\nconst normalized = {};\n\nfor (const [key, value] of Object.entries(d.updates || {})) {\n\n  const target = aliases[key] || key;\n\n  if (!allowed.has(target)) {\n    continue;\n  }\n\n  if (\n    value === undefined ||\n    value === null ||\n    (typeof value === 'string' && value.trim() === '')\n  ) {\n    continue;\n  }\n\n  normalized[target] = value;\n}\n\n// Numeric fields\nconst numericFields = [\n  'bedrooms',\n  'bathrooms',\n  'carpet_area_sqft',\n  'price',\n  'parking',\n  'floor',\n  'total_floors'\n];\n\nfor (const field of numericFields) {\n\n  if (normalized[field] !== undefined) {\n\n    const n = Number(normalized[field]);\n\n    if (!Number.isFinite(n)) {\n      throw new Error(`${field} must be a valid number`);\n    }\n\n    normalized[field] = n;\n  }\n}\n\n// Amenities\nif (normalized.amenities !== undefined) {\n\n  if (Array.isArray(normalized.amenities)) {\n\n    normalized.amenities = normalized.amenities\n      .map(x => String(x).trim())\n      .filter(Boolean)\n      .join('; ');\n\n  } else {\n\n    normalized.amenities = String(normalized.amenities)\n      .split(/[;,]/)\n      .map(x => x.trim())\n      .filter(Boolean)\n      .join('; ');\n  }\n}\n\nreturn [\n  {\n    json: {\n      ...d,\n      updates: normalized\n    }\n  }\n];"
+      },
+      "id": "c533bf49-a3f1-4796-9d88-1809dee83d34",
+      "name": "Normalize Update Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblilDLeL70CUu6xA",
+          "mode": "list",
+          "cachedResultName": "Properties"
+        },
+        "options": {}
+      },
+      "id": "7dc96007-24e7-47ce-a528-e0995fee3aec",
+      "name": "Search Properties",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Find Property & Check Ownership\n\nconst request = $('Normalize Update Data').first().json;\n\nconst propertyId = String(request.property_id || '').trim();\nconst userId = String(request.user_id || '').trim();\nconst userRole = String(request.user_role || '').trim();\n\nconst rows = $input.all();\n\nconst records = rows.map(item => {\n  const json = item.json || {};\n\n  return {\n    ...(json.fields && typeof json.fields === 'object'\n      ? json.fields\n      : json),\n\n    _airtable_id: json.id || json._airtable_id || null\n  };\n});\n\n// -----------------------------\n// VALIDATE REQUEST\n// -----------------------------\n\nconst errors = [];\n\nif (!propertyId) {\n  errors.push('property_id is required');\n}\n\nif (!userId) {\n  errors.push('user_id is required');\n}\n\nif (!userRole) {\n  errors.push('user_role is required');\n}\n\nif (userRole && userRole !== 'seller') {\n  errors.push('user_role must be seller');\n}\n\nif (errors.length > 0) {\n  return [{\n    json: {\n      ...request,\n      success: false,\n      status: 'error',\n      action: 'update_property',\n      property_found: false,\n      authorized: false,\n      property_updated: false,\n      errors,\n      message: errors.join('; ')\n    }\n  }];\n}\n\n// -----------------------------\n// FIND PROPERTY\n// -----------------------------\n\nconst current = records.find(record =>\n  String(record.property_id || '').trim() === propertyId\n);\n\nif (!current) {\n  return [{\n    json: {\n      ...request,\n      success: false,\n      status: 'not_found',\n      action: 'update_property',\n      property_found: false,\n      authorized: false,\n      property_updated: false,\n      property_id: propertyId,\n      user_id: userId,\n      user_role: userRole,\n      errors: [`Property ${propertyId} was not found.`],\n      message: `Property ${propertyId} was not found.`\n    }\n  }];\n}\n\n// -----------------------------\n// OWNERSHIP CHECK\n// -----------------------------\n\nconst ownerUserId = String(current.owner_user_id || '').trim();\n\nif (!ownerUserId) {\n  return [{\n    json: {\n      ...request,\n      success: false,\n      status: 'error',\n      action: 'update_property',\n      property_found: true,\n      authorized: false,\n      property_updated: false,\n      property_id: propertyId,\n      user_id: userId,\n      user_role: userRole,\n      errors: [\n        `Property ${propertyId} has no owner_user_id.`\n      ],\n      message: `Property ${propertyId} has no owner_user_id.`\n    }\n  }];\n}\n\nif (ownerUserId !== userId) {\n  return [{\n    json: {\n      ...request,\n      success: false,\n      status: 'forbidden',\n      action: 'update_property',\n      property_found: true,\n      authorized: false,\n      property_updated: false,\n      property_id: propertyId,\n      user_id: userId,\n      user_role: userRole,\n      errors: [\n        'Property belongs to another user.'\n      ],\n      message: 'You are not authorized to update this property.',\n      current_property: {\n        property_id: current.property_id,\n        owner_user_id: current.owner_user_id,\n        owner_role: current.owner_role\n      }\n    }\n  }];\n}\n\n// -----------------------------\n// SUCCESS\n// -----------------------------\n\nreturn [{\n  json: {\n    ...request,\n\n    success: true,\n    status: 'authorized',\n    action: 'update_property',\n\n    property_found: true,\n    authorized: true,\n    property_updated: false,\n\n    property_id: propertyId,\n    user_id: userId,\n    user_role: userRole,\n\n    errors: [],\n\n    message: `Property ${propertyId} was found and ownership was verified.`,\n\n    // Existing Airtable record\n    current_property: current,\n\n    // Requested changes ONLY\n    updates: request.updates || {}\n  }\n}];"
+      },
+      "id": "9b2b896c-911b-4347-aa8e-2a0f36a0d0b5",
+      "name": "Find Property & Check Ownership",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nif (!d.authorized || !d.property_found) {\n  return [{ json: d }];\n}\n\nconst allowed = new Set([\n  'project_name','builder','property_type','location','city','bedrooms',\n  'bathrooms','carpet_area_sqft','price','possession','parking','floor',\n  'total_floors','amenities','rera_status','furnished_status','description'\n]);\n\nconst invalid = Object.keys(d.updates || {}).filter(k => !allowed.has(k));\n\nif (invalid.length) {\n  return [{\n    json: {\n      ...d,\n      success: false,\n      status: 'error',\n      property_updated: false,\n      errors: [`Unsupported update field(s): ${invalid.join(', ')}`]\n    }\n  }];\n}\n\nreturn [{ json: d }];"
+      },
+      "id": "f66ce925-29c1-49c1-818d-c5ac90990d83",
+      "name": "Validate Allowed Update Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nif (!d.authorized || !d.property_found) return [{ json: d }];\nif (!d.success) return [{ json: d }];\n\nconst rows = $('Search Properties').all().map(item => item.json.fields || item.json);\nconst current = d.current_property || {};\nconst candidate = { ...current, ...d.updates };\n\nconst identityFields = [\n  'project_name','property_type','location','city',\n  'bedrooms','bathrooms','carpet_area_sqft','price'\n];\n\nconst duplicate = rows.find(p => {\n  if (String(p.property_id ?? '') === String(current.property_id ?? '')) return false;\n  return identityFields.every(field => {\n    const a = p[field];\n    const b = candidate[field];\n    if (a === undefined || a === null || a === '') return false;\n    if (b === undefined || b === null || b === '') return false;\n    return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();\n  });\n});\n\nif (duplicate) {\n  return [{\n    json: {\n      ...d,\n      success: false,\n      status: 'duplicate',\n      property_updated: false,\n      duplicate_found: true,\n      duplicate: duplicate,\n      message: 'The requested update would make this property duplicate an existing property.',\n      errors: ['An existing property has the same core property details.']\n    }\n  }];\n}\n\nreturn [{ json: { ...d, duplicate_found: false } }];"
+      },
+      "id": "352951fb-cfad-4180-8c72-96d442f5aa45",
+      "name": "Check Duplicate Property",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nif (!d.success || !d.authorized || d.duplicate_found) {\n  return [{ json: d }];\n}\n\nconst updates = d.updates || {};\n\nconst allowedFields = [\n  'project_name',\n  'builder',\n  'property_type',\n  'location',\n  'city',\n  'bedrooms',\n  'bathrooms',\n  'carpet_area_sqft',\n  'price',\n  'possession',\n  'parking',\n  'floor',\n  'total_floors',\n  'amenities',\n  'rera_status',\n  'furnished_status',\n  'description'\n];\n\nconst airtable_fields = {};\n\nfor (const field of allowedFields) {\n\n  if (!Object.prototype.hasOwnProperty.call(updates, field)) {\n    continue;\n  }\n\n  let value = updates[field];\n\n  if (value === null || value === undefined) {\n    continue;\n  }\n\n  if (typeof value === 'string') {\n    value = value.trim();\n\n    if (!value) {\n      continue;\n    }\n  }\n\n  if (field === 'amenities') {\n\n    if (Array.isArray(value)) {\n      value = value\n        .map(v => String(v).trim())\n        .filter(Boolean)\n        .join('; ');\n    } else {\n      value = String(value)\n        .split(/[;,]/)\n        .map(v => v.trim())\n        .filter(Boolean)\n        .join('; ');\n    }\n\n    if (!value) {\n      continue;\n    }\n  }\n\n  airtable_fields[field] = value;\n}\n\nif (Object.keys(airtable_fields).length === 0) {\n  return [{\n    json: {\n      ...d,\n      success: false,\n      status: 'error',\n      property_updated: false,\n      errors: [\n        'No valid fields were provided for update'\n      ]\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    ...d,\n    airtable_fields,\n    updated_fields: Object.keys(airtable_fields)\n  }\n}];"
+      },
+      "id": "a30c46ec-3967-4181-8d32-1ecdefd0f773",
+      "name": "Prepare Airtable Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblilDLeL70CUu6xA",
+          "mode": "list",
+          "cachedResultName": "Properties"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "property_id": "={{ $json.property_id }}",
+            "project_name": "=={{ $json.updates.project_name !== undefined ? $json.updates.project_name : $json.current_property.project_name }}",
+            "builder": "=={{ $json.updates.builder !== undefined ? $json.updates.builder : $json.current_property.builder }}",
+            "property_type": "=={{ $json.updates.property_type !== undefined ? $json.updates.property_type : $json.current_property.property_type }}",
+            "location": "=={{ $json.updates.location !== undefined ? $json.updates.location : $json.current_property.location }}",
+            "city": "=={{ $json.updates.city !== undefined ? $json.updates.city : $json.current_property.city }}",
+            "bedrooms": "=={{ $json.updates.bedrooms !== undefined ? $json.updates.bedrooms : $json.current_property.bedrooms }}\n",
+            "bathrooms": "=={{ $json.updates.bathrooms !== undefined ? $json.updates.bathrooms : $json.current_property.bathrooms }}",
+            "carpet_area_sqft": "=={{ $json.updates.carpet_area_sqft !== undefined ? $json.updates.carpet_area_sqft : $json.current_property.carpet_area_sqft }}",
+            "price": "={{ $json.airtable_fields.price }}",
+            "possession": "={{ $json.airtable_fields.possession }}\n",
+            "parking": "=={{ $json.updates.parking !== undefined ? $json.updates.parking : $json.current_property.parking }}",
+            "floor": "=={{ $json.updates.floor !== undefined ? $json.updates.floor : $json.current_property.floor }}",
+            "total_floors": "=={{ $json.updates.floor !== undefined ? $json.updates.floor : $json.current_property.floor }}",
+            "amenities": "=={{ $json.updates.amenities !== undefined ? $json.updates.amenities : $json.current_property.amenities }}",
+            "rera_status": "=={{ $json.updates.rera_status !== undefined ? $json.updates.rera_status : $json.current_property.rera_status }}",
+            "furnished_status": "=={{ $json.updates.furnished_status !== undefined ? $json.updates.furnished_status : $json.current_property.furnished_status }}",
+            "description": "=={{ $json.updates.description !== undefined ? $json.updates.description : $json.current_property.description }}",
+            "updated_at": "={{ $json.airtable_fields.updated_at }}"
+          },
+          "matchingColumns": [
+            "property_id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "property_id",
+              "displayName": "property_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "owner_user_id",
+              "displayName": "owner_user_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "owner_role",
+              "displayName": "owner_role",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "verification_status",
+              "displayName": "verification_status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Pending",
+                  "value": "Pending"
+                },
+                {
+                  "name": "Verified",
+                  "value": "Verified"
+                },
+                {
+                  "name": "Rejected",
+                  "value": "Rejected"
+                }
+              ],
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "project_name",
+              "displayName": "project_name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "builder",
+              "displayName": "builder",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "property_type",
+              "displayName": "property_type",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Apartment",
+                  "value": "Apartment"
+                },
+                {
+                  "name": "Villa",
+                  "value": "Villa"
+                },
+                {
+                  "name": "\n",
+                  "value": "\n"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "listing_status",
+              "displayName": "listing_status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "AVAILABLE",
+                  "value": "AVAILABLE"
+                },
+                {
+                  "name": "SOLD",
+                  "value": "SOLD"
+                },
+                {
+                  "name": "RESERVED",
+                  "value": "RESERVED"
+                },
+                {
+                  "name": "DRAFT",
+                  "value": "DRAFT"
+                },
+                {
+                  "name": "PENDING VERIFICATION",
+                  "value": "PENDING VERIFICATION"
+                },
+                {
+                  "name": "",
+                  "value": ""
+                }
+              ],
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "location",
+              "displayName": "location",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "city",
+              "displayName": "city",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "bedrooms",
+              "displayName": "bedrooms",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "bathrooms",
+              "displayName": "bathrooms",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "carpet_area_sqft",
+              "displayName": "carpet_area_sqft",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "price",
+              "displayName": "price",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "possession",
+              "displayName": "possession",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "READY_TO_MOVE",
+                  "value": "READY_TO_MOVE"
+                },
+                {
+                  "name": "UNDER_CONSTRUCTION",
+                  "value": "UNDER_CONSTRUCTION"
+                },
+                {
+                  "name": "\n",
+                  "value": "\n"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "parking",
+              "displayName": "parking",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "floor",
+              "displayName": "floor",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "total_floors",
+              "displayName": "total_floors",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "amenities",
+              "displayName": "amenities",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "rera_status",
+              "displayName": "rera_status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "REGISTERED",
+                  "value": "REGISTERED"
+                },
+                {
+                  "name": "PENDING_VERIFICATION",
+                  "value": "PENDING_VERIFICATION"
+                },
+                {
+                  "name": "\n",
+                  "value": "\n"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "furnished_status",
+              "displayName": "furnished_status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "SEMI_FURNISHED",
+                  "value": "SEMI_FURNISHED"
+                },
+                {
+                  "name": "UNFURNISHED",
+                  "value": "UNFURNISHED"
+                },
+                {
+                  "name": "FULLY_FURNISHED",
+                  "value": "FULLY_FURNISHED"
+                },
+                {
+                  "name": "\n",
+                  "value": "\n"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_verified",
+              "displayName": "last_verified",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "description",
+              "displayName": "description",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true,
+          "updateAllMatches": false
+        }
+      },
+      "id": "c7e8004e-ef20-4039-b40d-f7ebc079512d",
+      "name": "Update Property in Airtable",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        1792,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Prepare Airtable Update').first().json;\n\nconst airtableResult = $json;\nconst updated = airtableResult.fields || airtableResult;\n\nconst updatedFields =\n  d.updated_fields ||\n  Object.keys(d.airtable_fields || {});\n\nreturn [{\n  json: {\n    success: true,\n    status: 'success',\n    action: 'update_property',\n    property_updated: true,\n\n    property_id: d.property_id,\n    user_id: d.user_id,\n    request_id: d.request_id,\n    conversation_id: d.conversation_id,\n\n    message: `Property ${d.property_id} was updated successfully.`,\n\n    updated_fields: updatedFields,\n\n    property: updated\n  }\n}];"
+      },
+      "id": "ffd33316-c345-4e92-bbe0-cb5339dfde9f",
+      "name": "Prepare Update Property Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nconst fields = {\n  property_id: d.property_id\n};\n\nfor (const [key, value] of Object.entries(d.airtable_fields || {})) {\n  fields[key] = value;\n}\n\nreturn [{\n  json: {\n    ...d,\n    airtable_update: fields\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        0
+      ],
+      "id": "9a1aa534-0762-45a8-949f-24c74890d3bd",
+      "name": "Build Airtable Update Payload"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $json;\n\nif (!data.success || !data.authorized) {\n  return [{ json: data }];\n}\n\nconst requested = data.updates || {};\n\nconst allowedFields = [\n  'project_name',\n  'builder',\n  'property_type',\n  'location',\n  'city',\n  'bedrooms',\n  'bathrooms',\n  'carpet_area_sqft',\n  'price',\n  'possession',\n  'parking',\n  'floor',\n  'total_floors',\n  'amenities',\n  'rera_status',\n  'furnished_status',\n  'description'\n];\n\nconst updates = {};\nconst updated_fields = [];\n\nfor (const field of allowedFields) {\n\n  if (!Object.prototype.hasOwnProperty.call(requested, field)) {\n    continue;\n  }\n\n  let value = requested[field];\n\n  // Reject null / undefined\n  if (value === null || value === undefined) {\n    continue;\n  }\n\n  // Strings\n  if (typeof value === 'string') {\n    value = value.trim();\n\n    // Empty string = don't update\n    if (!value) {\n      continue;\n    }\n\n    // Never write expression garbage\n    if (/^=+$/.test(value)) {\n      continue;\n    }\n  }\n\n  // Numeric fields\n  const numericFields = [\n    'bedrooms',\n    'bathrooms',\n    'carpet_area_sqft',\n    'price',\n    'parking',\n    'floor',\n    'total_floors'\n  ];\n\n  if (numericFields.includes(field)) {\n\n    const numberValue =\n      typeof value === 'string'\n        ? Number(value.replace(/,/g, ''))\n        : Number(value);\n\n    if (!Number.isFinite(numberValue)) {\n      return [{\n        json: {\n          ...data,\n          success: false,\n          status: 'error',\n          property_updated: false,\n          errors: [`${field} must be a valid number.`],\n          message: `Invalid value for ${field}.`\n        }\n      }];\n    }\n\n    value = numberValue;\n  }\n\n  // Amenities\n  if (field === 'amenities') {\n\n    if (Array.isArray(value)) {\n      value = value\n        .map(v => String(v).trim())\n        .filter(Boolean)\n        .join('; ');\n    }\n\n    if (typeof value === 'string') {\n      value = value.trim();\n    }\n\n    if (!value) {\n      continue;\n    }\n  }\n\n  updates[field] = value;\n  updated_fields.push(field);\n}\n\nif (updated_fields.length === 0) {\n  return [{\n    json: {\n      ...data,\n      success: false,\n      status: 'error',\n      property_updated: false,\n      errors: [\n        'At least one valid property field is required for update.'\n      ],\n      message: 'No valid property fields were provided for update.'\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    ...data,\n    success: true,\n    status: 'ready_for_update',\n    property_id: data.property_id,\n    updates,\n    updated_fields,\n    message: `Property ${data.property_id} is ready for update.`\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "46cc6387-224e-4eb1-bd8f-a5ef2717758a",
+      "name": "Build Update Payload"
+    }
+  ],
+  "pinData": {
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "request_id": "REQ-PM-UPDATE-TEST-001",
+          "conversation_id": "pm-update-test-001",
+          "action": "UPDATE_PROPERTY",
+          "user_id": "seller_test_001",
+          "user_role": "seller",
+          "property_id": "P023",
+          "message": "Change the price of property P023 to 8100000",
+          "data": {
+            "property_id": "P023",
+            "price": 8100000
+          }
+        }
+      }
+    ]
+  },
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate Update Property Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Update Property Request": {
+      "main": [
+        [
+          {
+            "node": "Validation Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation Gate": {
+      "main": [
+        [
+          {
+            "node": "Normalize Update Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Validation Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Update Data": {
+      "main": [
+        [
+          {
+            "node": "Search Properties",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Properties": {
+      "main": [
+        [
+          {
+            "node": "Find Property & Check Ownership",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Property & Check Ownership": {
+      "main": [
+        [
+          {
+            "node": "Build Update Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Allowed Update Fields": {
+      "main": [
+        [
+          {
+            "node": "Check Duplicate Property",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Duplicate Property": {
+      "main": [
+        [
+          {
+            "node": "Prepare Airtable Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Airtable Update": {
+      "main": [
+        [
+          {
+            "node": "Build Airtable Update Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Property in Airtable": {
+      "main": [
+        [
+          {
+            "node": "Prepare Update Property Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Airtable Update Payload": {
+      "main": [
+        [
+          {
+            "node": "Update Property in Airtable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Update Payload": {
+      "main": [
+        [
+          {
+            "node": "Validate Allowed Update Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "96a07515-3dca-486b-b2f3-4b5ad4a31717",
+  "meta": {
+    "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
+  },
+  "nodeGroups": [],
+  "id": "O350PMOJj8YZpHOZ",
+  "tags": []
+}

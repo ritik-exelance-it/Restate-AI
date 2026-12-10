@@ -1,0 +1,587 @@
+{
+  "name": "RESTATE AI - MATCHING- ENGINE",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"property_id\": \"P002\",\n  \"user_id\": \"seller002\",\n  \"user_role\": \"seller\",\n  \"request_id\": \"match-property-001\",\n  \"conversation_id\": \"seller-conversation-001\"\n}"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1520,
+        192
+      ],
+      "id": "194d4fb2-f0cd-47df-94ec-f5554627117d",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $json || {};\n\nconst errors = [];\n\nconst property_id =\n  input.property_id ??\n  input.propertyId ??\n  null;\n\nconst user_id =\n  input.user_id ??\n  input.userId ??\n  null;\n\nconst user_role = String(\n  input.user_role ??\n  input.userRole ??\n  input.role ??\n  ''\n).trim().toLowerCase();\n\nconst request_id =\n  input.request_id ??\n  input.requestId ??\n  null;\n\nconst conversation_id =\n  input.conversation_id ??\n  input.conversationId ??\n  null;\n\nif (!property_id) {\n  errors.push('property_id is required');\n}\n\nif (!user_id) {\n  errors.push('user_id is required');\n}\n\nif (user_role !== 'seller') {\n  errors.push('user_role must be seller');\n}\n\nif (!request_id) {\n  errors.push('request_id is required');\n}\n\nif (!conversation_id) {\n  errors.push('conversation_id is required');\n}\n\nreturn [\n  {\n    json: {\n      valid: errors.length === 0,\n      errors,\n      property_id,\n      user_id,\n      user_role,\n      request_id,\n      conversation_id\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1328,
+        192
+      ],
+      "id": "cf47b8ff-0ea0-49d6-a92f-63fc664d2e5f",
+      "name": "Validate Property Buyer Match Request"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "a6d74840-dde9-4e90-abbe-ccedd36641ae",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1152,
+        192
+      ],
+      "id": "e3397cc2-12c3-46de-8858-dd346733591b",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $json || {};\n\nreturn [\n  {\n    json: {\n      status: 'validation_error',\n      action: 'PROPERTY_TO_BUYER_MATCH',\n      message: 'Property buyer matching request failed validation.',\n      request_id: input.request_id || null,\n      conversation_id: input.conversation_id || null,\n      property_id: input.property_id || null,\n      user_id: input.user_id || null,\n      errors: input.errors || []\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1168,
+        336
+      ],
+      "id": "3910000e-a73f-4e9f-bca6-c6cff94b2f68",
+      "name": "Prepare Validation Error Response"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblilDLeL70CUu6xA",
+          "mode": "list",
+          "cachedResultName": "Properties",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblilDLeL70CUu6xA"
+        },
+        "filterByFormula": "=={property_id}='{{ $('Validate Property Buyer Match Request').first().json.property_id }}'",
+        "returnAll": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -928,
+        48
+      ],
+      "id": "0c0f1e8b-d5cc-4c0d-9ed0-ee18c1f21a99",
+      "name": "Get Property"
+    },
+    {
+      "parameters": {
+        "jsCode": "const request =\n  $('Validate Property Buyer Match Request').first().json;\n\nconst rows = $input.all().map(item =>\n  item.json.fields || item.json\n);\n\nconst property = rows.find(\n  p =>\n    String(p.property_id ?? '') ===\n    String(request.property_id ?? '')\n);\n\nif (!property) {\n  return [\n    {\n      json: {\n        ...request,\n        property_found: false,\n        eligible: false,\n        status: 'not_found',\n        message: `Property ${request.property_id} was not found.`,\n        errors: [\n          `Property ${request.property_id} was not found.`\n        ]\n      }\n    }\n  ];\n}\n\nconst listingStatus = String(\n  property.listing_status ?? ''\n)\n  .trim()\n  .toUpperCase()\n  .replace(/\\s+/g, '_');\n\nconst verificationStatus = String(\n  property.rera_status ?? ''\n)\n  .trim()\n  .toUpperCase()\n  .replace(/\\s+/g, '_');\n\nconst eligible =\n  listingStatus === 'AVAILABLE' &&\n  verificationStatus === 'REGISTERED';\n\nreturn [\n  {\n    json: {\n      ...request,\n      property_found: true,\n      eligible,\n      property\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -784,
+        48
+      ],
+      "id": "c7927dd6-35ed-4a6d-88fd-85cd8e19ef72",
+      "name": "Prepare Property Match Context"
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nlet reason = 'Property is not eligible for buyer matching.';\n\nif (!d.property_found) {\n  reason = `Property ${d.property_id} was not found.`;\n} else if (\n  String(d.property?.listing_status || '')\n    .toUpperCase() !== 'AVAILABLE'\n) {\n  reason = 'Property is not currently available.';\n} else if (\n  String(d.property?.verification_status || '')\n    .toUpperCase() !== 'REGISTERED'\n) {\n  reason = 'Property is not verified.';\n}\n\nreturn [\n  {\n    json: {\n      status: d.property_found ? 'not_eligible' : 'not_found',\n      action: 'PROPERTY_TO_BUYER_MATCH',\n      property_id: d.property_id,\n      request_id: d.request_id,\n      conversation_id: d.conversation_id,\n      buyer_count: 0,\n      matches: [],\n      message: reason,\n      errors: [reason]\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -656,
+        384
+      ],
+      "id": "d1de1f5e-8240-4f20-bc3e-992cf2194448",
+      "name": "Prepare No Match Response"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appJg6HtyTrMgHx4B",
+          "mode": "list",
+          "cachedResultName": "RESTATE AI — CRM",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblaVxNdbzQ0QHQiu",
+          "mode": "list",
+          "cachedResultName": "users",
+          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblaVxNdbzQ0QHQiu"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        -512,
+        32
+      ],
+      "id": "3bfa6dd1-89ff-4bae-8b45-fdbe1df7ef16",
+      "name": "Search records"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(item =>\n  item.json.fields || item.json\n);\n\nfunction parseRequirements(value) {\n  if (!value) return {};\n\n  if (typeof value === 'object') {\n    return value;\n  }\n\n  if (typeof value === 'string') {\n    const text = value.trim();\n\n    if (!text) return {};\n\n    try {\n      return JSON.parse(text);\n    } catch {\n      return {};\n    }\n  }\n\n  return {};\n}\n\nconst buyers = rows\n  .filter(user => {\n    const role = String(user.role ?? '')\n      .trim()\n      .toLowerCase();\n\n    const status = String(user.status ?? '')\n      .trim()\n      .toUpperCase();\n\n    return role === 'buyer' && status === 'ACTIVE';\n  })\n  .map(user => ({\n    ...user,\n    requirements: parseRequirements(\n      user.requirements\n    )\n  }));\n\nreturn buyers.map(buyer => ({\n  json: buyer\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -384,
+        224
+      ],
+      "id": "a53013dd-cf2c-469f-a434-3df04ef9362e",
+      "name": "Filter Active Buyers"
+    },
+    {
+      "parameters": {
+        "jsCode": "const propertyData =\n  $('Prepare Property Match Context').first().json;\n\nconst buyers = $input.all().map(item => item.json);\n\nreturn [\n  {\n    json: {\n      property_id: propertyData.property_id,\n      request_id: propertyData.request_id,\n      conversation_id: propertyData.conversation_id,\n      property: propertyData.property,\n      buyers\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -208,
+        224
+      ],
+      "id": "10e695b1-22bd-4fe5-94cb-6ee9fb5b7e39",
+      "name": "Prepare Buyer Match Context"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $json || {};\n\nconst property = input.property || {};\nconst buyers = Array.isArray(input.buyers)\n  ? input.buyers\n  : [];\n\nfunction normalize(value) {\n  return String(value ?? '')\n    .trim()\n    .toLowerCase();\n}\n\nfunction normalizeRequirements(value) {\n  if (!value) return {};\n\n  if (typeof value === 'object') {\n    return value;\n  }\n\n  if (typeof value === 'string') {\n    try {\n      return JSON.parse(value);\n    } catch {\n      return {};\n    }\n  }\n\n  return {};\n}\n\nfunction number(value) {\n  const n = Number(value);\n  return Number.isFinite(n) ? n : null;\n}\n\nconst propertyPrice = number(property.price);\nconst propertyBedrooms = number(property.bedrooms);\nconst propertyArea = number(property.carpet_area_sqft);\n\nconst propertyLocation =\n  normalize(property.location);\n\nconst propertyType =\n  normalize(property.property_type);\n\nconst results = [];\n\nfor (const buyer of buyers) {\n  const req = normalizeRequirements(\n    buyer.requirements\n  );\n\n  let score = 0;\n  const matched = [];\n  const mismatched = [];\n  const tradeoffs = [];\n\n  // LOCATION — 30\n  const requestedLocation =\n    normalize(req.location);\n\n  if (\n    requestedLocation &&\n    propertyLocation === requestedLocation\n  ) {\n    score += 30;\n    matched.push('location');\n  } else if (requestedLocation) {\n    mismatched.push('location');\n  }\n\n  // PROPERTY TYPE — 20\n  const requestedType =\n    normalize(req.property_type);\n\n  if (\n    requestedType &&\n    propertyType === requestedType\n  ) {\n    score += 20;\n    matched.push('property_type');\n  } else if (requestedType) {\n    mismatched.push('property_type');\n  }\n\n  // BEDROOMS — 20\n  const requestedBedrooms =\n    number(req.bedrooms);\n\n  if (\n    requestedBedrooms !== null &&\n    propertyBedrooms !== null\n  ) {\n    if (propertyBedrooms >= requestedBedrooms) {\n      score += 20;\n      matched.push('bedrooms');\n\n      if (propertyBedrooms > requestedBedrooms) {\n        tradeoffs.push(\n          'Property has more bedrooms than requested.'\n        );\n      }\n    } else {\n      mismatched.push('bedrooms');\n    }\n  }\n\n  // BUDGET — 20\n  const budgetMin =\n    number(req.budget_min);\n\n  const budgetMax =\n    number(req.budget_max);\n\n  if (\n    propertyPrice !== null &&\n    (budgetMin !== null || budgetMax !== null)\n  ) {\n    if (\n      (budgetMin === null || propertyPrice >= budgetMin) &&\n      (budgetMax === null || propertyPrice <= budgetMax)\n    ) {\n      score += 20;\n      matched.push('budget');\n    } else {\n      mismatched.push('budget');\n\n      if (\n        budgetMax !== null &&\n        propertyPrice > budgetMax\n      ) {\n        tradeoffs.push(\n          'Property price is above the buyer budget.'\n        );\n      }\n\n      if (\n        budgetMin !== null &&\n        propertyPrice < budgetMin\n      ) {\n        tradeoffs.push(\n          'Property price is below the buyer minimum budget.'\n        );\n      }\n    }\n  }\n\n  // POSSESSION — 10\n  const requestedPossession =\n    normalize(req.possession);\n\n  const actualPossession =\n    normalize(property.possession);\n\n  if (requestedPossession) {\n    if (\n      requestedPossession === actualPossession\n    ) {\n      score += 10;\n      matched.push('possession');\n    } else {\n      mismatched.push('possession');\n    }\n  }\n\n  results.push({\n    user_id: buyer.user_id,\n    role: buyer.role,\n    name: buyer.name || null,\n    email: buyer.email || null,\n    phone: buyer.phone || null,\n\n    match_score: score,\n\n    matched_criteria: matched,\n    mismatched_criteria: mismatched,\n    tradeoffs,\n\n    requirements: req\n  });\n}\n\nreturn [\n  {\n    json: {\n      property_id: input.property_id,\n      request_id: input.request_id,\n      conversation_id: input.conversation_id,\n      property,\n      buyers_evaluated: results.length,\n      matches: results\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -416,
+        432
+      ],
+      "id": "dab5adca-4378-401d-888c-4fb253490d8d",
+      "name": "Property → Buyer Matching Engine"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $json || {};\n\nconst matches = Array.isArray(input.matches)\n  ? input.matches\n  : [];\n\nmatches.sort(\n  (a, b) =>\n    Number(b.match_score || 0) -\n    Number(a.match_score || 0)\n);\n\nreturn [\n  {\n    json: {\n      ...input,\n      matches\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -384,
+        656
+      ],
+      "id": "7bca1f73-d6f2-44ca-881b-d0e1c38f7fc4",
+      "name": "Sort Buyers By Match"
+    },
+    {
+      "parameters": {
+        "maxItems": 5
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c01096df-9309-4747-8678-8831a22d2b05",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $json || {};\n\nconst matches = Array.isArray(input.matches)\n  ? input.matches\n  : [];\n\nreturn matches.map(match => ({\n  json: {\n    property_id: input.property_id,\n    request_id: input.request_id,\n    conversation_id: input.conversation_id,\n    property: input.property,\n    buyers_evaluated: input.buyers_evaluated,\n    ...match\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -176,
+        448
+      ],
+      "id": "6fb659a1-c71e-4f61-873c-fd5884275a85",
+      "name": "Prepare Buyer Results"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nif (!items.length) {\n  return [\n    {\n      json: {\n        property_id: null,\n        buyers: []\n      }\n    }\n  ];\n}\n\nconst first = items[0].json;\n\nreturn [\n  {\n    json: {\n      property_id: first.property_id,\n      request_id: first.request_id,\n      conversation_id: first.conversation_id,\n      property: first.property,\n      buyers: items.map(item => ({\n        user_id: item.user_id,\n        name: item.name,\n        email: item.email,\n        phone: item.phone,\n        match_score: item.match_score,\n        matched_criteria: item.matched_criteria,\n        mismatched_criteria: item.mismatched_criteria,\n        tradeoffs: item.tradeoffs\n      }))\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32,
+        208
+      ],
+      "id": "495f2f32-04c0-4d18-b27a-0165fc29343c",
+      "name": "Prepare Buyer AI Context"
+    },
+    {
+      "parameters": {
+        "jsCode": "const content =\n  $json.text ||\n  $json.output ||\n  $json.content ||\n  $json.response ||\n  $json.choices?.[0]?.message?.content;\n\nif (!content) {\n  throw new Error(\n    `Buyer Matching Intelligence returned no content: ${JSON.stringify($json)}`\n  );\n}\n\nlet parsed;\n\ntry {\n  parsed =\n    typeof content === 'string'\n      ? JSON.parse(content)\n      : content;\n} catch {\n  throw new Error(\n    `Buyer Matching Intelligence returned invalid JSON:\\n${content}`\n  );\n}\n\nreturn [\n  {\n    json: parsed\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        384,
+        336
+      ],
+      "id": "b51d38fc-9db0-40d5-ae86-249f46a526b7",
+      "name": "Parse Buyer Matching Intelligence"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ai = $json || {};\n\nconst context =\n  $('Prepare Buyer AI Context').first().json;\n\nconst buyers = Array.isArray(context.buyers)\n  ? context.buyers\n  : [];\n\nreturn [\n  {\n    json: {\n      status: 'success',\n      action: 'PROPERTY_TO_BUYER_MATCH',\n      property_id: context.property_id,\n      request_id: context.request_id,\n      conversation_id: context.conversation_id,\n\n      property: context.property,\n\n      buyer_count: buyers.length,\n\n      matches: buyers,\n\n      intelligence: {\n        response: ai.response || '',\n        priority_buyer_ids:\n          Array.isArray(ai.priority_buyer_ids)\n            ? ai.priority_buyer_ids\n            : [],\n        recommendations:\n          Array.isArray(ai.recommendations)\n            ? ai.recommendations\n            : [],\n        risks:\n          Array.isArray(ai.risks)\n            ? ai.risks\n            : []\n      }\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        336
+      ],
+      "id": "b80791b2-5706-47d8-8f84-1ed7f5b5dec6",
+      "name": "18. Prepare Final Buyer Match Response"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "5023392a-6475-4b48-a3f1-3885ed9f5312",
+              "leftValue": "={{ $json.eligible }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -656,
+        224
+      ],
+      "id": "885f1f09-3e77-4bd6-bde7-3076aeb8033b",
+      "name": "Property Eligiblity gate"
+    },
+    {
+      "parameters": {
+        "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        176,
+        416
+      ],
+      "id": "d52a7ce5-81f3-4840-aeb0-bf9b43a8d79e",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "u9luvcIofajMncdX",
+          "name": "OpenRouter account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Property:\n\n{{ JSON.stringify($json.property) }}\n\nVerified buyer matches:\n\n{{ JSON.stringify($json.buyers) }}\n\nExplain the best buyer matches using only this verified information.",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are the Buyer Matching Intelligence layer for RESTATE AI.  You must NOT calculate or change match scores.  The deterministic matching engine has already evaluated the buyers.  Your job is only to explain the verified results.  For each top buyer: - explain why the buyer matches the property - mention the strongest matching criteria - mention important tradeoffs or mismatches - recommend who should be contacted first  Do not invent buyer requirements. Do not invent property information. Do not change scores.  Return ONLY valid JSON.  Use exactly:  {   \"status\": \"success\",   \"response\": \"\",   \"priority_buyer_ids\": [],   \"recommendations\": [],   \"risks\": [] }"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        240,
+        208
+      ],
+      "id": "44edd42f-7cc5-4ecc-aaca-d4bb19d398a9",
+      "name": "Buyer matching intelligence"
+    }
+  ],
+  "pinData": {
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "property_id": "P002",
+          "user_id": "seller002",
+          "user_role": "seller",
+          "request_id": "match-property-001",
+          "conversation_id": "seller-conversation-001"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate Property Buyer Match Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Property Buyer Match Request": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get Property",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Validation Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Property Match Context": {
+      "main": [
+        [
+          {
+            "node": "Property Eligiblity gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort Buyers By Match": {
+      "main": [
+        [
+          {
+            "node": "Prepare Buyer Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Buyer AI Context": {
+      "main": [
+        [
+          {
+            "node": "Buyer matching intelligence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Property": {
+      "main": [
+        [
+          {
+            "node": "Prepare Property Match Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Property Eligiblity gate": {
+      "main": [
+        [
+          {
+            "node": "Search records",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare No Match Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Buyer matching intelligence",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search records": {
+      "main": [
+        [
+          {
+            "node": "Filter Active Buyers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Active Buyers": {
+      "main": [
+        [
+          {
+            "node": "Prepare Buyer Match Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Buyer Match Context": {
+      "main": [
+        [
+          {
+            "node": "Property → Buyer Matching Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Property → Buyer Matching Engine": {
+      "main": [
+        [
+          {
+            "node": "Sort Buyers By Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Buyer Results": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Prepare Buyer AI Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buyer matching intelligence": {
+      "main": [
+        [
+          {
+            "node": "Parse Buyer Matching Intelligence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Buyer Matching Intelligence": {
+      "main": [
+        [
+          {
+            "node": "18. Prepare Final Buyer Match Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "b967ba30-0086-4ab3-bbaa-a3dc27d0f4d9",
+  "meta": {
+    "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
+  },
+  "nodeGroups": [],
+  "id": "7jB6vDDAd26dagkr",
+  "tags": []
+}

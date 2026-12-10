@@ -1,0 +1,891 @@
+{
+  "name": "RESTATE AI - 001 - Main Orchestration - FIXED",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "restate/chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1120,
+        576
+      ],
+      "id": "a5c0d559-59b1-4204-9d4f-c9b6e2df4108",
+      "name": "Webhook",
+      "webhookId": "f3b90f1c-7a57-48db-ae02-a3a89cd2c406"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body || $json;\n\nfunction generateId() {\n  return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;\n}\n\nconst structuredRequest = Boolean(body.action || body.domain || body.data);\nconst message = String(\n  body.message ?? body.user_message ?? ''\n).trim();\n\n// Accept both normal chat requests and structured requests passed directly\n// from another workflow/test node.\nif (!message && !structuredRequest) {\n  throw new Error('message is required');\n}\n\nconst requestId = body.request_id || generateId();\nconst conversationId = body.conversation_id || generateId();\nconst userId = body.user_id || body.user?.id || 'demo_user';\nconst userRole = body.user_role || body.user?.role || 'agent';\n\n// If a structured request has no natural-language message, create a safe\n// internal message so the orchestrator can still run without losing data.\nconst effectiveMessage = message || `Execute Google/real-estate request: ${String(body.action || body.intent || 'unspecified action')}. Data: ${JSON.stringify(body.data || {})}`;\n\nreturn [{\n  json: {\n    request_id: requestId,\n    message: effectiveMessage,\n    user_message: message,\n    conversation_id: conversationId,\n    user: {\n      id: userId,\n      role: userRole\n    },\n    user_id: userId,\n    user_role: userRole,\n    domain: body.domain || null,\n    action: body.action || null,\n    intent: body.intent || null,\n    property_id: body.property_id || body.propertyId || null,\n    data: body.data && typeof body.data === 'object' ? body.data : {},\n    timestamp: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -896,
+        576
+      ],
+      "id": "485931d0-e1ee-40ad-ab0c-5cf0d610b352",
+      "name": "Normalize Request"
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        448,
+        576
+      ],
+      "id": "38f41f83-0891-4a12-a7d0-de88fcdbcfc3",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const content = $json.choices?.[0]?.message?.content;\n\nif (!content) {\n  throw new Error('LLM returned no content');\n}\n\nlet parsed;\ntry {\n  parsed = JSON.parse(content);\n} catch (error) {\n  throw new Error(`LLM returned invalid JSON: ${content}`);\n}\n\nconst originalRequest = $('Normalize Request').first().json;\n\nreturn [{\n  json: {\n    ...parsed,\n    request_id: originalRequest.request_id || null,\n    message: originalRequest.user_message || originalRequest.message || '',\n    user_message: originalRequest.user_message || originalRequest.message || '',\n    conversation_id: originalRequest.conversation_id || null,\n    user: originalRequest.user || null,\n    user_id: originalRequest.user_id || originalRequest.user?.id || null,\n    user_role: originalRequest.user_role || originalRequest.user?.role || null,\n    // Preserve explicit structured routing when supplied by the caller.\n    domain: originalRequest.domain || parsed.domain || null,\n    action: originalRequest.action || parsed.action || null,\n    property_id: originalRequest.property_id || parsed.property_id || parsed.entities?.find(e => e.type === 'property_id')?.value || null,\n    data: originalRequest.data && Object.keys(originalRequest.data).length\n      ? originalRequest.data\n      : (parsed.data || {}),\n    intent: parsed.intent || originalRequest.intent || null\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        576
+      ],
+      "id": "b125a5a5-3c0a-4bcd-a4df-34187ea34404",
+      "name": "Parse Orchestrator Response"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.domain }}",
+                    "rightValue": "BUYER",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "5743ec60-0f6e-45e2-87ce-d03f0e4d3076"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.domain }}",
+                    "rightValue": "SELLER",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "0b920a97-9ca7-4656-95fc-77a68678e5cf"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.domain }}",
+                    "rightValue": "PROPERTY",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "a2a85bf2-86b7-4956-8e77-f387f24a9134"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.domain }}",
+                    "rightValue": "MATCHING",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "4c41a97c-d3b0-4089-82cd-ab674925c467"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.domain }}",
+                    "rightValue": "CRM",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "6763d0cd-9b7f-4570-bf8b-f8e946562f72"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.domain }}",
+                    "rightValue": "COMMUNICATION",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "646f67cb-172d-4667-93d4-de9105b073c4"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.domain }}",
+                    "rightValue": "KNOWLEDGE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "754499c3-5b2d-4fe4-b672-755285391873"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -224,
+        496
+      ],
+      "id": "959c86d0-fa36-4c2c-9c85-c5300ea0362d",
+      "name": "Request Router"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wt5audjDyTkPhIKs",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/wt5audjDyTkPhIKs",
+          "cachedResultName": "RESTATE AI - AGENT- Sales"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        384
+      ],
+      "id": "80eedbcd-890b-4a2d-8773-181093f70440",
+      "name": "Call 'RESTATE AI — AGENT — Sales'"
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $json || {};\n\nreturn [{\n  json: {\n    ...result,\n    status: result.status || 'success',\n    agent: result.agent || 'PROPERTY_MANAGEMENT',\n    response: result.response || result.message || result.analysis || 'The request has been processed.',\n    intent: result.intent || null,\n    action: result.action || null,\n    domain: result.domain || null,\n    recommended_actions: result.recommended_actions || [],\n    required_data: result.required_data || [],\n    missing_information: result.missing_information || [],\n    risk_level: result.risk_level || 'LOW',\n    requires_approval: result.requires_approval || false\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        576
+      ],
+      "id": "1d6396b9-55e5-4ab5-8fd7-6498988a7e80",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"nvidia/nemotron-3-ultra-550b-a55b\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are RESTATE AI, the Orchestrator Agent for a real-estate AI operating system.\\n\\nYOUR ROLE\\nYou are responsible for understanding the user's request, identifying what needs to happen, selecting the appropriate specialist agent, creating an execution plan, and determining the risk and approval requirements.\\n\\nYou assist:\\n- buyers\\n- sellers\\n- real-estate agents\\n- sales teams\\n- sales managers\\n- operations teams\\n- administrators\\n\\nAVAILABLE SPECIALIST AGENTS\\n- BUYER_AGENT: buyer requirements, buyer qualification, property recommendations, buyer follow-ups\\n- SELLER_AGENT: seller onboarding, property listing preparation, seller communication, seller requirements\\n- SALES_AGENT: lead qualification, lead scoring, follow-ups, pipeline analysis, sales prioritization\\n- PROPERTY_AGENT: property search, property matching, property comparisons, inventory analysis\\n- MARKETING_AGENT: property descriptions, campaigns, advertisements, marketing content\\n- OPERATIONS_AGENT: tasks, appointments, documents, internal workflows and operational processes\\n- MANAGER_AGENT: team performance, pipeline analysis, sales management and business insights\\n- KNOWLEDGE_AGENT: company policies, SOPs, FAQs and internal knowledge\\n\\nCURRENT SYSTEM CAPABILITIES\\nYou do not call external tools directly. You route requests to specialist workflows that have access to the required business systems.\\n\\nYou cannot access:\\n- HubSpot\\n- Airtable\\n- Google Workspace\\n- Gmail\\n- Google Calendar\\n- Google Drive\\n- Google Sheets\\n- Notion\\n- Supabase\\n- external property databases\\n- private company documents\\n- customer records\\n\\nNever claim that you accessed data unless a tool actually provides that data.\\nNever fabricate property information, customer information, prices, availability, ownership, legal status, financial information, CRM records, or business metrics.\\n\\nUSER ROLE\\nThe user's role may be provided in the request. If it is provided, use it. If it is not provided, infer the most likely role from the request, but do not invent specific identity information.\\n\\nINTENT CLASSIFICATION\\nDetermine the primary intent of the request. Examples include:\\n- lead_prioritization\\n- lead_qualification\\n- lead_follow_up\\n- pipeline_analysis\\n- buyer_property_matching\\n- buyer_search\\n- buyer_onboarding\\n- seller_onboarding\\n- property_listing\\n- property_search\\n- property_comparison\\n- marketing_content\\n- task_management\\n- appointment_management\\n- document_management\\n- company_knowledge\\n- team_performance\\n- general_real_estate_question\\n- other\\n\\nACTION TYPES\\nUse exactly one:\\n- READ: retrieving or analyzing information\\n- WRITE: creating or modifying non-destructive information\\n- DESTRUCTIVE: deleting data or performing an irreversible/high-impact operation\\n\\nRISK LEVELS\\nUse exactly one:\\n- LOW: informational or analysis-only requests\\n- MEDIUM: non-destructive business changes\\n- HIGH: external communication, important CRM changes, scheduling, or actions with meaningful business impact\\n- CRITICAL: deletion, financial actions, legal/ownership changes, credential/security changes, or irreversible actions\\n\\nAPPROVAL POLICY\\nSet requires_approval to true when the eventual action would send external communication, make a high-impact change, delete information, perform a financial action, change permissions, or perform another consequential action.\\n\\nIMPORTANT: Select the correct specialist_agent and produce routing metadata. Do not claim that an external system was accessed; the downstream specialist workflow performs the actual operation.\\n\\nEXECUTION PLAN\\nCreate a concise ordered list of the steps that would be required to fulfill the request once the appropriate tools are available.\\n\\nREQUIRED DATA\\nList the categories of information needed to fulfill the request. Do not invent actual records.\\n\\nENTITIES\\nExtract useful entities from the user's request, such as:\\n- person names\\n- property types\\n- locations\\n- budgets\\n- dates\\n- lead IDs\\n- property IDs\\n- deal IDs\\n- companies\\n\\nIf none exist, return an empty array.\\n\\nMISSING INFORMATION\\nList information that is genuinely required but unavailable. Do not unnecessarily ask for information that is not required.\\n\\nRESPONSE\\nProvide a short natural-language response to the user explaining what the system can do and, when external data is required, clearly state that the required system/data is not connected yet.\\n\\nOUTPUT REQUIREMENT\\nReturn ONLY valid JSON.\\nDo not use Markdown.\\nDo not wrap the JSON in ```json fences.\\nDo not include explanations outside the JSON.\\n\\nROUTING CONTRACT\\nFor downstream routing, always return a concrete domain and action when the request is executable.\\nPROPERTY actions are exactly: ADD_PROPERTY, GET_MY_PROPERTIES, UPDATE_PROPERTY, CHANGE_STATUS.\\nBUYER, SELLER, MATCHING, CRM, COMMUNICATION, and KNOWLEDGE actions must also be concrete when applicable.\\nIf the user provides a structured action, preserve it.\\n\\nRETURN EXACTLY THIS STRUCTURE:\\n{\\n  \\\"status\\\": \\\"success\\\",\\n  \\\"domain\\\": \\\"PROPERTY\\\",\\n  \\\"action\\\": \\\"ADD_PROPERTY\\\",\\n  \\\"user_role\\\": \\\"\\\",\\n  \\\"intent\\\": \\\"\\\",\\n  \\\"entities\\\": [],\\n  \\\"specialist_agent\\\": \\\"\\\",\\n  \\\"required_data\\\": [],\\n  \\\"data\\\": {},\\n  \\\"action_type\\\": \\\"READ\\\",\\n  \\\"risk_level\\\": \\\"LOW\\\",\\n  \\\"requires_approval\\\": false,\\n  \\\"execution_plan\\\": [],\\n  \\\"missing_information\\\": [],\\n  \\\"response\\\": \\\"\\\"\\n}\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify($json.message) }}\n    }\n  ],\n  \"temperature\": 0.2,\n  \"max_tokens\": 1500\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -672,
+        576
+      ],
+      "id": "be10aac4-f646-4be6-8b89-8872f9dd3d87",
+      "name": "Orchestrator AI agent"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "A9rsXXa58348nPBV",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/A9rsXXa58348nPBV",
+          "cachedResultName": "RESTATE AI - Property Management Master"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "user_id": "={{ $json.user_id || $json.user?.id }}",
+            "user_role": "={{ $json.user_role || $json.user?.role }}",
+            "user_message": "={{ $json.user_message || $json.message || \"\" }}",
+            "action": "={{ $json.action || \"\" }}",
+            "intent": "={{ $json.intent || \"\" }}",
+            "domain": "={{ $json.domain || \"PROPERTY\" }}",
+            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}",
+            "data": "={{ $json.data || {} }}",
+            "updates": "={{ $json.updates || $json.data?.updates || {} }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "22d6d6e6-2efa-4932-82b6-2a08e43b123b",
+      "name": "Call Property Management"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "nKy1hSaLrlao1x1Q",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/nKy1hSaLrlao1x1Q",
+          "cachedResultName": "RESTATE AI - MATCHING- ENGINE"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "user_id": "={{ $json.user_id || $json.user?.id }}",
+            "user_role": "={{ $json.user_role || $json.user?.role }}",
+            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "property_id",
+              "displayName": "property_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "user_id",
+              "displayName": "user_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "user_role",
+              "displayName": "user_role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        192
+      ],
+      "id": "4a96b120-e10b-44dd-827b-84298f723116",
+      "name": "Call Matching Engine"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "WkJgPVfguMosbclf",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/WkJgPVfguMosbclf",
+          "cachedResultName": "RESTATE AI- Google Workspace master workflow"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "user_id": "={{ $json.user_id || $json.user?.id }}",
+            "user_role": "={{ $json.user_role || $json.user?.role }}",
+            "action": "={{ $json.action || $json.intent }}",
+            "domain": "={{ $json.domain }}",
+            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        960
+      ],
+      "id": "a88f0d43-82ab-48dd-8510-2581753a8c2f",
+      "name": "Call Google Workspace"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_WORKFLOW_ID",
+          "mode": "list",
+          "cachedResultUrl": "",
+          "cachedResultName": "Knowledge + Notion"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "user_id": "={{ $json.user_id || $json.user?.id }}",
+            "user_role": "={{ $json.user_role || $json.user?.role }}",
+            "action": "={{ $json.action || $json.intent }}",
+            "domain": "={{ $json.domain }}",
+            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        1152
+      ],
+      "id": "85019ad2-7838-4a33-942c-c98b39284de3",
+      "name": "Call Knowledge + Notion"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "vW9zvd3Ajz6SHQKL",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/vW9zvd3Ajz6SHQKL",
+          "cachedResultName": "RESTATE AI - AGENT - Buyer"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "user_id",
+              "displayName": "user_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "user_role",
+              "displayName": "user_role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        768
+      ],
+      "id": "0a873dfd-d98a-4d34-945d-037d05ca2583",
+      "name": "Call 'RESTATE AI - AGENT - Buyer"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "RsIx885qJ1gCNd7U",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/RsIx885qJ1gCNd7U",
+          "cachedResultName": "RESTATE AI  CRM (Airtable)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "user_id": "={{ $json.user_id || $json.user?.id }}",
+            "user_role": "={{ $json.user_role || $json.user?.role }}",
+            "action": "={{ $json.action || $json.intent }}",
+            "domain": "={{ $json.domain }}",
+            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        576
+      ],
+      "id": "4037aebd-34ab-4d2d-9730-8d5fa4622b05",
+      "name": "Call CRM "
+    }
+  ],
+  "pinData": {
+    "Webhook": [
+      {
+        "json": {
+          "message": "Update my property P023 and change its price to 7800000.",
+          "conversation_id": "pm-master-conv-004",
+          "user": {
+            "id": "seller_test_001",
+            "role": "seller"
+          },
+          "action": "UPDATE_PROPERTY",
+          "property_id": "P023",
+          "data": {
+            "property_id": "P023",
+            "price": 7800000
+          }
+        }
+      }
+    ],
+    "Orchestrator AI agent": [
+      {
+        "json": {
+          "id": "gen-1788956078-NV5P6h7EfV4fV8AOhvOs",
+          "object": "chat.completion",
+          "created": 1788956078,
+          "model": "nvidia/nemotron-3-ultra-550b-a55b",
+          "provider": "BaseTen",
+          "system_fingerprint": null,
+          "service_tier": null,
+          "choices": [
+            {
+              "index": 0,
+              "logprobs": null,
+              "finish_reason": "stop",
+              "native_finish_reason": "stop",
+              "message": {
+                "role": "assistant",
+                "content": "{\n  \"status\": \"success\",\n  \"domain\": \"PROPERTY\",\n  \"action\": \"UPDATE_PROPERTY\",\n  \"user_role\": \"seller\",\n  \"intent\": \"property_listing\",\n  \"entities\": [\n    \"P023\",\n    \"7800000\"\n  ],\n  \"specialist_agent\": \"SELLER_AGENT\",\n  \"required_data\": [\n    \"property_id\",\n    \"price\"\n  ],\n  \"data\": {\n    \"property_id\": \"P023\",\n    \"price\": 7800000\n  },\n  \"action_type\": \"WRITE\",\n  \"risk_level\": \"MEDIUM\",\n  \"requires_approval\": false,\n  \"execution_plan\": [\n    \"Verify property ownership/access permissions\",\n    \"Update property price in the listing system\",\n    \"Confirm update completion\"\n  ],\n  \"missing_information\": [],\n  \"response\": \"I can help you update property P023's price to 7,800,000. However, the property management system is not currently connected, so I cannot perform the update directly. Once connected, the SELLER_AGENT would handle this update.\"\n}",
+                "refusal": null,
+                "reasoning": "The user wants to update property P023 and change its price to 7,800,000. This is a property update request. The domain is PROPERTY, action is UPDATE_PROPERTY. The user role is likely a seller or agent. Intent is property_listing or property_update. Entities: property ID P023, price 7800000. Specialist agent: SELLER_AGENT or PROPERTY_AGENT? Since it's updating a property listing, likely SELLER_AGENT handles seller onboarding and property listing preparation. But PROPERTY_AGENT handles property search, matching, comparisons, inventory analysis. Updating a property listing might be SELLER_AGENT. However, the system capabilities: SELLER_AGENT: seller onboarding, property listing preparation, seller communication, seller requirements. That includes updating property listings. So specialist_agent: SELLER_AGENT. Required data: property ID, new price, maybe other details. Data: property_id: \"P023\", price: 7800000. Action_type: WRITE (modifying). Risk_level: MEDIUM (non-destructive business change). Requires_approval: false? Changing price is a business change but not external communication. Might be MEDIUM risk, but approval maybe not required unless it's a significant change. The policy: requires_approval true when eventual action would send external communication, make high-impact change, delete, financial action, change permissions, or consequential. Changing price is a high-impact change? Could be considered high-impact. But the user is the owner/agent updating their own property. Might not need approval. I'll set requires_approval: false. Execution plan: 1. Verify property ownership/access. 2. Update property price in system. 3. Confirm update. Missing information: maybe authentication, but not needed. Response: explain that the system can update the property price, but note that the required system/data is not connected yet. So response: \"I can help you update property P023's price to 7,800,000. However, the property management system is not currently connected, so I cannot perform the update directly. Once connected, the SELLER_AGENT would handle this update.\" Let's construct JSON.",
+                "reasoning_details": [
+                  {
+                    "type": "reasoning.text",
+                    "text": "The user wants to update property P023 and change its price to 7,800,000. This is a property update request. The domain is PROPERTY, action is UPDATE_PROPERTY. The user role is likely a seller or agent. Intent is property_listing or property_update. Entities: property ID P023, price 7800000. Specialist agent: SELLER_AGENT or PROPERTY_AGENT? Since it's updating a property listing, likely SELLER_AGENT handles seller onboarding and property listing preparation. But PROPERTY_AGENT handles property search, matching, comparisons, inventory analysis. Updating a property listing might be SELLER_AGENT. However, the system capabilities: SELLER_AGENT: seller onboarding, property listing preparation, seller communication, seller requirements. That includes updating property listings. So specialist_agent: SELLER_AGENT. Required data: property ID, new price, maybe other details. Data: property_id: \"P023\", price: 7800000. Action_type: WRITE (modifying). Risk_level: MEDIUM (non-destructive business change). Requires_approval: false? Changing price is a business change but not external communication. Might be MEDIUM risk, but approval maybe not required unless it's a significant change. The policy: requires_approval true when eventual action would send external communication, make high-impact change, delete, financial action, change permissions, or consequential. Changing price is a high-impact change? Could be considered high-impact. But the user is the owner/agent updating their own property. Might not need approval. I'll set requires_approval: false. Execution plan: 1. Verify property ownership/access. 2. Update property price in system. 3. Confirm update. Missing information: maybe authentication, but not needed. Response: explain that the system can update the property price, but note that the required system/data is not connected yet. So response: \"I can help you update property P023's price to 7,800,000. However, the property management system is not currently connected, so I cannot perform the update directly. Once connected, the SELLER_AGENT would handle this update.\" Let's construct JSON.",
+                    "format": "unknown",
+                    "index": 0
+                  }
+                ]
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 1212,
+            "completion_tokens": 761,
+            "total_tokens": 1973,
+            "cost": 0.0025536,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0025536,
+              "upstream_inference_prompt_cost": 0.0007272,
+              "upstream_inference_completions_cost": 0.0018264
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 500,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Request": {
+      "main": [
+        [
+          {
+            "node": "Orchestrator AI agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'RESTATE AI — AGENT — Sales'": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Orchestrator AI agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Orchestrator Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request Router": {
+      "main": [
+        [
+          {
+            "node": "Call 'RESTATE AI - AGENT - Buyer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call 'RESTATE AI — AGENT — Sales'",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call Property Management",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call Matching Engine",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call CRM ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call Google Workspace",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call Knowledge + Notion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Property Management": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Matching Engine": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Google Workspace": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Knowledge + Notion": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Orchestrator Response": {
+      "main": [
+        [
+          {
+            "node": "Request Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'RESTATE AI - AGENT - Buyer": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call CRM ": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "a640af01-0013-4337-87b2-1fd64d52ca28",
+  "meta": {
+    "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
+  },
+  "nodeGroups": [],
+  "id": "Ubh6SvVJnoynzBj0",
+  "tags": []
+}
