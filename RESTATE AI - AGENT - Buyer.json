@@ -248,39 +248,7 @@
     },
     {
       "parameters": {
-        "resource": "table",
-        "operation": "create",
-        "tableName": "buyer_conversation_memory ",
-        "columns": {
-          "column": [
-            {
-              "name": "conversation_id"
-            },
-            {
-              "name": "user_id"
-            },
-            {
-              "name": "user_role"
-            },
-            {
-              "name": "previous_conversation"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        224,
-        416
-      ],
-      "id": "e19198a6-5451-4538-b6e3-015b15fca859",
-      "name": "buyer_conversation_memory1"
-    },
-    {
-      "parameters": {
-        "jsCode": "// ============================================================\n// NORMALIZE BUYER MEMORY\n// ============================================================\n\n// Load all rows returned by Data Table\nconst rows = $input.all();\n\n\n// ============================================================\n// CURRENT MESSAGE\n// ============================================================\n\n// Since Buyer Context was removed, get the current message\n// directly from the node that originally receives the message.\n//\n// CHANGE \"Webhook\" below to the name of your incoming-message node\n// if your node has a different name.\n\nconst incoming = $(\"Load Buyer Memory\").first()?.json ?? {};\n\nconst currentMessage =\n  incoming.user_message ??\n  incoming.message ??\n  incoming.text ??\n  \"\";\n\n\n// ============================================================\n// DEFAULT REQUIREMENTS\n// ============================================================\n\nconst EMPTY_REQUIREMENTS = {\n  location: null,\n  property_type: null,\n  bedrooms: null,\n  budget_min: null,\n  budget_max: null,\n  possession_preference: null,\n  parking_min: null,\n  furnished_status: null,\n  minimum_carpet_area_sqft: null,\n  amenities: [],\n  purpose: null\n};\n\n\n// ============================================================\n// GET STORED REQUIREMENTS\n// ============================================================\n\n// We expect ONE row for the conversation.\n\nlet previousRequirements = {\n  ...EMPTY_REQUIREMENTS\n};\n\nlet conversationId = null;\nlet userId = null;\nlet userRole = \"buyer\";\n\n\n// ============================================================\n// READ DATA TABLE ROW\n// ============================================================\n\nif (rows.length > 0) {\n\n  const row = rows[0].json ?? {};\n\n  conversationId =\n    row.conversation_id ?? null;\n\n  userId =\n    row.user_id ?? null;\n\n  userRole =\n    row.role ??\n    row.user_role ??\n    \"buyer\";\n\n\n  // Data Table stores this as a JSON string\n  if (row.requirements) {\n\n    try {\n\n      const parsed =\n        typeof row.requirements === \"string\"\n          ? JSON.parse(row.requirements)\n          : row.requirements;\n\n      if (\n        parsed &&\n        typeof parsed === \"object\" &&\n        !Array.isArray(parsed)\n      ) {\n\n        previousRequirements = {\n          ...EMPTY_REQUIREMENTS,\n          ...parsed,\n\n          amenities:\n            Array.isArray(parsed.amenities)\n              ? parsed.amenities\n              : []\n        };\n\n      }\n\n    } catch (error) {\n\n      previousRequirements = {\n        ...EMPTY_REQUIREMENTS\n      };\n\n    }\n\n  }\n\n}\n\n\n// ============================================================\n// IF NO MEMORY ROW EXISTS\n// ============================================================\n\nif (!conversationId) {\n\n  conversationId =\n    incoming.conversation_id ??\n    null;\n}\n\nif (!userId) {\n\n  userId =\n    incoming.user_id ??\n    incoming.user?.id ??\n    null;\n}\n\n\n// ============================================================\n// OUTPUT\n// ============================================================\n\nreturn [\n  {\n    json: {\n\n      conversation_id:\n        conversationId,\n\n      user_id:\n        userId,\n\n      user_role:\n        userRole,\n\n      user_message:\n        String(currentMessage).trim(),\n\n      previous_requirements:\n        previousRequirements\n    }\n  }\n];\n"
+        "jsCode": "// ============================================================\n// NORMALIZE BUYER MEMORY\n// ============================================================\n\n// Load all rows returned by Data Table\nconst rows = $input.all();\n\n\n// ============================================================\n// CURRENT MESSAGE\n// ============================================================\n\n// Since Buyer Context was removed, get the current message\n// directly from the node that originally receives the message.\n//\n// CHANGE \"Webhook\" below to the name of your incoming-message node\n// if your node has a different name.\n\nlet incoming = {};\ntry { incoming = $(\"When Executed by Another Workflow\").first().json || {}; } catch (e) {}\nif (!Object.keys(incoming).length) {\n  try { incoming = $(\"Prepare Evaluation Input\").first().json || {}; } catch (e) {}\n}\n\nconst currentMessage =\n  incoming.user_message ??\n  incoming.message ??\n  incoming.text ??\n  \"\";\n\n\n// ============================================================\n// DEFAULT REQUIREMENTS\n// ============================================================\n\nconst EMPTY_REQUIREMENTS = {\n  location: null,\n  property_type: null,\n  bedrooms: null,\n  budget_min: null,\n  budget_max: null,\n  possession_preference: null,\n  parking_min: null,\n  furnished_status: null,\n  minimum_carpet_area_sqft: null,\n  amenities: [],\n  purpose: null\n};\n\n\n// ============================================================\n// GET STORED REQUIREMENTS\n// ============================================================\n\n// We expect ONE row for the conversation.\n\nlet previousRequirements = {\n  ...EMPTY_REQUIREMENTS\n};\n\nlet conversationId = null;\nlet userId = null;\nlet userRole = \"buyer\";\n\n\n// ============================================================\n// READ DATA TABLE ROW\n// ============================================================\n\nif (rows.length > 0) {\n\n  const row = rows[0].json ?? {};\n\n  conversationId =\n    row.conversation_id ?? null;\n\n  userId =\n    row.user_id ?? null;\n\n  userRole =\n    row.role ??\n    row.user_role ??\n    \"buyer\";\n\n\n  // Data Table stores this as a JSON string\n  if (row.requirements) {\n\n    try {\n\n      const parsed =\n        typeof row.requirements === \"string\"\n          ? JSON.parse(row.requirements)\n          : row.requirements;\n\n      if (\n        parsed &&\n        typeof parsed === \"object\" &&\n        !Array.isArray(parsed)\n      ) {\n\n        previousRequirements = {\n          ...EMPTY_REQUIREMENTS,\n          ...parsed,\n\n          amenities:\n            Array.isArray(parsed.amenities)\n              ? parsed.amenities\n              : []\n        };\n\n      }\n\n    } catch (error) {\n\n      previousRequirements = {\n        ...EMPTY_REQUIREMENTS\n      };\n\n    }\n\n  }\n\n}\n\n\n// ============================================================\n// IF NO MEMORY ROW EXISTS\n// ============================================================\n\nif (!conversationId) {\n\n  conversationId =\n    incoming.conversation_id ??\n    null;\n}\n\nif (!userId) {\n\n  userId =\n    incoming.user_id ??\n    incoming.user?.id ??\n    null;\n}\n\n\n// ============================================================\n// OUTPUT\n// ============================================================\n\nreturn [\n  {\n    json: {\n\n      conversation_id:\n        conversationId,\n\n      user_id:\n        userId,\n\n      user_role:\n        userRole,\n\n      user_message:\n        String(currentMessage).trim(),\n\n      previous_requirements:\n        previousRequirements\n    }\n  }\n];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -524,6 +492,18 @@
       ],
       "id": "6c8899b1-f2d4-4042-9896-fed91ce26a37",
       "name": "Evaluation1"
+    },
+    {
+      "name": "Prepare Buyer Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -620,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const input = $json || {};\nconst message = String(input.message ?? input.user_message ?? '').trim();\nif (!message) throw new Error('Buyer Agent requires message or user_message.');\nif (!input.conversation_id) throw new Error('Buyer Agent requires conversation_id.');\nif (!input.user_id) throw new Error('Buyer Agent requires user_id.');\nreturn [{ json: {\n  request_id: input.request_id || `buyer-${Date.now()}`,\n  conversation_id: input.conversation_id,\n  user_id: input.user_id,\n  user_role: String(input.user_role || 'buyer').toLowerCase(),\n  user_message: message\n}}];"
+      }
     }
   ],
   "pinData": {
@@ -638,12 +618,12 @@
       "main": [
         [
           {
-            "node": "buyer_conversation_memory1",
+            "node": "Prepare Evaluation Input",
             "type": "main",
             "index": 0
           },
           {
-            "node": "Prepare Evaluation Input",
+            "node": "Load Buyer Memory",
             "type": "main",
             "index": 0
           }
@@ -666,6 +646,33 @@
         [
           {
             "node": "Evaluation1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Prepare Buyer Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Load Buyer Memory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Buyer Request": {
+      "main": [
+        [
+          {
+            "node": "Merge",
             "type": "main",
             "index": 0
           }

@@ -1,37 +1,40 @@
 # Restate-AI n8n workflow hardening report
 
 ## Scope
-Reviewed the 14 n8n workflow JSON exports in this repository. Changes are isolated to branch `production/finalize-n8n-workflows`; `main` remains unchanged.
+Static review of all 14 n8n exports. Changes are isolated to `production/finalize-n8n-workflows`. The `main` branch is unchanged.
 
-## Applied changes
-1. **Main Orchestration — Knowledge + Notion route:** removed the literal `REPLACE_WITH_WORKFLOW_ID` sub-workflow reference. The route now returns a structured `not_configured` result while preserving request context. Import the missing Knowledge + Notion workflow and configure its workflow ID before enabling this capability.
-2. **Google Workspace — Update Calendar Event:** mapped description, start, end and attendees in addition to summary, so the fields accepted by request validation are forwarded to the calendar update node.
-3. **Google Workspace — Upload Drive File:** explicitly configured the Google Drive node for file upload and mapped the incoming binary property `data` created by the preceding binary-preparation node.
+## Changes applied
+- Main Orchestration: explicitly maps request context and structured data into Buyer, Sales, CRM and Google Workspace sub-workflows instead of invoking them with empty inputs.
+- Buyer Agent: connected the workflow trigger to request normalization and memory retrieval; connected both live execution and evaluation paths to the memory load; removed an unused Data Table-create node from the execution path; fixed memory normalization to read the actual inbound request/evaluation item rather than treating the memory-table row as the incoming request.
+- Google Workspace: restricted Drive upload validation to the payload actually supported by the binary-preparation code (non-empty UTF-8 text in `data.content`); corrected Calendar create attendees mapping to an array expression.
+- Earlier hardening retained: missing Knowledge + Notion integration now returns an explicit `not_configured` response rather than attempting to call a fake workflow ID; Calendar update maps summary, description, start, end and attendees; Drive upload is explicitly configured for binary property `data`.
 
-## Findings requiring environment configuration or further testing
-- Credential references for Airtable, OpenRouter, Google Calendar, Gmail and Google Drive must be mapped and verified in the target n8n instance.
-- Airtable base/table IDs and column schemas require validation against the live base.
-- The Knowledge + Notion sub-workflow is absent from the supplied 14 exports; that route intentionally reports `not_configured`.
-- AI model/provider availability, rate limits, prompt behavior and response schemas require live integration tests.
-- Webhook authentication, production URLs and deployment-specific environment variables must be configured in n8n.
-- Authorization and data-access scoping require end-to-end tests using representative roles.
-- Google Drive folder lookup and upload/download permissions require live testing. Confirm folder search is constrained to folders in the target Drive.
-- All 14 exports were inactive in the source snapshot and remain inactive.
+## Remaining production blockers
+1. No n8n instance was connected for import, activation, execution, or node-version compatibility checks.
+2. Credentials and access scopes for OpenRouter, Airtable, Google Calendar, Gmail and Drive cannot be verified from exports.
+3. Knowledge + Notion sub-workflow is not present in the 14 exports and remains intentionally disabled/not configured.
+4. Property matching, CRM activity schemas, property ownership enforcement, user-management access control and Google Drive folder resolution need live tests against the actual Airtable/Google data.
+5. The Main Orchestration webhook export has no authentication configured. Do not expose/activate it publicly until an authentication method and trusted identity mapping are configured. User-supplied `user_id` and `user_role` are not proof of identity.
+6. OpenRouter model identifiers, rate limits, fallback behavior, structured-output support and token budgets require live verification.
+7. All workflows remain inactive; no external side effects were executed.
 
-## Validation performed
-- Parsed all 14 source exports as JSON.
-- Checked node-name references in workflow connections; no dangling connection targets were found in the initial snapshot.
-- Reviewed node types, credential references, placeholder strings, routing, and selected Code-node logic.
-- Re-serialized both modified workflow exports as JSON before commit.
+## Validation
+- All 14 source files were parsed as JSON during review.
+- Initial connection references were checked for dangling node names.
+- Updated JSON exports are reserialized before commit.
+- Branch-level JSON parse and connection-reference checks were run after commit.
 
-## Not performed
-No workflows were imported into an n8n instance, credentials were not exercised, no external Airtable/Google/OpenRouter API calls were made, and no end-to-end executions were run. This is a reviewed and hardened candidate branch, not production execution certification.
+## Deployment acceptance checklist
+- Import all 14 workflows into a staging n8n workspace and resolve any version/credential warnings.
+- Configure webhook authentication and derive identity/role from a trusted identity provider, not caller-supplied fields.
+- Map each required credential and test Airtable base/table/field IDs and permissions.
+- Add the Knowledge + Notion workflow or disable that capability in product routing.
+- Test buyer memory retrieval/upsert with new and existing conversations.
+- Test property CRUD and verify ownership checks cannot be bypassed by changing request fields.
+- Test CRM activity create/update against live single-select/date schemas.
+- Test Gmail send/search, Calendar create/update/cancel/get, and Drive upload/download with non-sensitive test data.
+- Test provider timeouts, invalid model responses, rate limits, duplicate requests and partial failures.
+- Activate only after staging acceptance and monitored rollout.
 
-## Staging checklist
-1. Import the 14 JSON exports into a staging n8n workspace.
-2. Map credentials and verify Airtable bases, tables and fields.
-3. Add the missing Knowledge + Notion workflow and configure its workflow ID.
-4. Test success, validation-error, not-found, unauthorized and provider-failure cases for each sub-workflow.
-5. Verify Google Calendar partial updates and Google Drive upload with a non-sensitive test file.
-6. Configure webhook authentication and rate limiting.
-7. Activate only after staging acceptance.
+## Certification status
+**Not production-certified.** Static hardening is not equivalent to live integration testing. No workflow was activated and no live external API call was made.
