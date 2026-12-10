@@ -508,7 +508,8 @@
       ],
       "parameters": {
         "jsCode": "const input = $json || {};\nconst message = String(input.message ?? input.user_message ?? '').trim();\nif (!message) throw new Error('Buyer Agent requires message or user_message.');\nif (!input.conversation_id) throw new Error('Buyer Agent requires conversation_id.');\nif (!input.user_id) throw new Error('Buyer Agent requires user_id.');\nreturn [{ json: {\n  request_id: input.request_id || `buyer-${Date.now()}`,\n  conversation_id: input.conversation_id,\n  user_id: input.user_id,\n  user_role: String(input.user_role || 'buyer').toLowerCase(),\n  user_message: message\n}}];"
-      }
+      },
+      "id": "b8c0f4a6-7d3e-4f9a-8c2b-1a6e5d9f0c31"
     }
   ],
   "pinData": {
