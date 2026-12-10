@@ -5,7 +5,7 @@ Static review of all 14 n8n exports. Changes are isolated to `production/finaliz
 
 ## Changes applied
 - Main Orchestration: explicitly maps request context and structured data into Buyer, Sales, CRM and Google Workspace sub-workflows instead of invoking them with empty inputs.
-- Buyer Agent: connected the workflow trigger to request normalization and memory retrieval; connected both live execution and evaluation paths to the memory load; removed an unused Data Table-create node from the execution path; fixed memory normalization to read the actual inbound request/evaluation item rather than treating the memory-table row as the incoming request.
+- Buyer Agent: connected the workflow trigger to request normalization and memory retrieval; connected both live execution and evaluation paths to the memory load; removed an unused Data Table-create node from the execution path; fixed memory normalization to read the actual inbound request/evaluation item rather than treating the memory-table row as the incoming request. The pre-existing property-search preparation/call nodes remain unconnected and are not an active capability; they must be integrated and tested before claiming buyer property search is supported.
 - Google Workspace: restricted Drive upload validation to the payload actually supported by the binary-preparation code (non-empty UTF-8 text in `data.content`); corrected Calendar create attendees mapping to an array expression.
 - Earlier hardening retained: missing Knowledge + Notion integration now returns an explicit `not_configured` response rather than attempting to call a fake workflow ID; Calendar update maps summary, description, start, end and attendees; Drive upload is explicitly configured for binary property `data`.
 
