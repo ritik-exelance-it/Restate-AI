@@ -70,6 +70,21 @@
             },
             {
               "name": "conversation_id"
+            },
+            {
+              "name": "parking_min"
+            },
+            {
+              "name": "furnished_status"
+            },
+            {
+              "name": "minimum_carpet_area_sqft"
+            },
+            {
+              "name": "amenities"
+            },
+            {
+              "name": "purpose"
             }
           ]
         }
