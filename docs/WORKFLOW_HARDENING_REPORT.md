@@ -20,10 +20,13 @@ Static review of all 14 n8n exports. Changes are isolated to `production/finaliz
 
 ## Validation
 - All 14 source files were parsed as JSON during review.
+- Added automated static validation in `.github/workflows/validate-n8n-workflows.yml` and `scripts/validate-n8n-workflows.mjs`.
 - Initial connection references were checked for dangling node names.
 - Buyer Agent and Buyer Property Search exports were re-fetched after updates and parsed successfully; the new Buyer Agent search path resolves to existing node names.
 - Removed the Buyer Agent export's pre-existing orphaned `buyer_conversation_memory1` connection metadata.
-- The Buyer Agent's stored property-search workflow ID differs from the ID embedded in the exported Buyer Property Search workflow. Reconcile this against the live n8n instance before import/execution; this ID was not guessed or rewritten.
+- Static graph validation across the 14 exports found 12 Execute Workflow references whose IDs do not match any exported workflow ID. These may be valid IDs for workflows already present in the live instance, but they must all be reconciled against n8n before import/execution; none were guessed or rewritten.
+- Added a Node.js static validator and GitHub Actions workflow to check JSON syntax, required workflow/node IDs, duplicate workflow/node names or IDs, and dangling connection targets. The validator warns (rather than guesses) when Execute Workflow IDs are not represented in the export set.
+- The first validator pass found one Buyer Agent node without an ID; assigned a stable UUID and reran the graph checks. The latest manual validation pass found 0 structural errors across 14 files / 210 nodes and 12 workflow-ID warnings. The GitHub Actions run for the corrected commit was still in progress at the time of this report update.
 - Updated JSON exports are reserialized before commit.
 - Branch-level JSON parse and connection-reference checks were run after commit.
 
