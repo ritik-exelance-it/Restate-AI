@@ -94,17 +94,22 @@
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
-            "request_id": "={{ $('Parse Buyer Agent Response').item.json.request_id }}",
-            "user_role": "={{ $json.user }}",
-            "property_type": "={{ $('Parse Buyer Agent Response').item.json.requirements.property_type }}",
-            "user_id": "={{ $('Parse Buyer Agent Response').item.json.user_id }}",
-            "query": "={{ $('Parse Buyer Agent Response').item.json.original_message }}",
-            "location": "={{ $('Parse Buyer Agent Response').item.json.requirements.location }}",
-            "bedrooms": "={{ $('Parse Buyer Agent Response').item.json.requirements.bedrooms }}",
-            "budget_min": "={{ $('Parse Buyer Agent Response').item.json.requirements.budget_min }}",
-            "budget_max": "={{ $('Parse Buyer Agent Response').item.json.requirements.budget_max }}",
-            "possession_preference": "={{ $('Parse Buyer Agent Response').item.json.requirements.possession_preference }}",
-            "conversation_id": "={{ $('Parse Buyer Agent Response').item.json.conversation_id }}"
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "user_id": "={{ $json.user_id }}",
+            "user_role": "={{ $json.user_role }}",
+            "query": "={{ $json.query }}",
+            "location": "={{ $json.location }}",
+            "property_type": "={{ $json.property_type }}",
+            "bedrooms": "={{ $json.bedrooms }}",
+            "budget_min": "={{ $json.budget_min }}",
+            "budget_max": "={{ $json.budget_max }}",
+            "possession_preference": "={{ $json.possession_preference }}",
+            "parking_min": "={{ $json.parking_min }}",
+            "furnished_status": "={{ $json.furnished_status }}",
+            "minimum_carpet_area_sqft": "={{ $json.minimum_carpet_area_sqft }}",
+            "amenities": "={{ $json.amenities }}",
+            "purpose": "={{ $json.purpose }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -544,6 +549,11 @@
             "node": "Evaluate Buyer Memory",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Prepare Property Search Request",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -553,17 +563,6 @@
         [
           {
             "node": "Buyer Ai Agent",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "buyer_conversation_memory1": {
-      "main": [
-        [
-          {
-            "node": "Load Buyer Memory",
             "type": "main",
             "index": 0
           }
@@ -673,6 +672,17 @@
         [
           {
             "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Property Search Request": {
+      "main": [
+        [
+          {
+            "node": "Call 'RESTATE AI — TOOL — Search Properties'",
             "type": "main",
             "index": 0
           }
