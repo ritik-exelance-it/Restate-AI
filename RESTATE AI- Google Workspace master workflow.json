@@ -380,7 +380,11 @@
         },
         "eventId": "={{ $json.data.event_id }}",
         "updateFields": {
-          "summary": "={{ $json.data.summary }}"
+          "summary": "={{ $json.data.summary }}",
+          "description": "={{ $json.data.description }}",
+          "start": "={{ $json.data.start }}",
+          "end": "={{ $json.data.end }}",
+          "attendees": "={{ $json.data.attendees }}"
         }
       },
       "type": "n8n-nodes-base.googleCalendar",
@@ -436,6 +440,8 @@
     },
     {
       "parameters": {
+        "resource": "file",
+        "operation": "upload",
         "name": "={{ $json.data.file_name }}",
         "driveId": {
           "__rl": true,
@@ -447,6 +453,7 @@
           "value": "={{ $json.data.folder_id }}",
           "mode": "id"
         },
+        "inputDataFieldName": "data",
         "options": {}
       },
       "type": "n8n-nodes-base.googleDrive",

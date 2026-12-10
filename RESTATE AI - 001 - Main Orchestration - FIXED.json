@@ -456,35 +456,11 @@
     },
     {
       "parameters": {
-        "workflowId": {
-          "__rl": true,
-          "value": "REPLACE_WITH_WORKFLOW_ID",
-          "mode": "list",
-          "cachedResultUrl": "",
-          "cachedResultName": "Knowledge + Notion"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "request_id": "={{ $json.request_id }}",
-            "conversation_id": "={{ $json.conversation_id }}",
-            "user_id": "={{ $json.user_id || $json.user?.id }}",
-            "user_role": "={{ $json.user_role || $json.user?.role }}",
-            "action": "={{ $json.action || $json.intent }}",
-            "domain": "={{ $json.domain }}",
-            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}"
-          },
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
+        "mode": "runOnceForAllItems",
+        "jsCode": "const request = $input.first()?.json ?? {};\nreturn [{\n  json: {\n    status: 'not_configured',\n    domain: 'KNOWLEDGE',\n    action: request.action || request.intent || null,\n    request_id: request.request_id || null,\n    conversation_id: request.conversation_id || null,\n    user_id: request.user_id || request.user?.id || null,\n    message: 'Knowledge + Notion integration is not configured. Import the missing sub-workflow and connect its workflow ID before enabling this capability.',\n    response: 'Knowledge + Notion integration is not configured.',\n    integration: 'knowledge_notion',\n    requires_configuration: true\n  }\n}];"
       },
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.3,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         0,
         1152
