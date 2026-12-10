@@ -23,7 +23,7 @@ for (const file of files) {
     /(?:gh[pousr]_[A-Za-z0-9]{30,})/,
     /(?:AKIA[0-9A-Z]{16})/,
     /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
-    /(?:api[_-]?key|access[_-]?token|client[_-]?secret)\\s*[:=]\\s*["'][^"']{16,}["']/i
+    /(?:api[_-]?key|access[_-]?token|client[_-]?secret)\s*[:=]\s*["'][^"']{16,}["']/i
   ];
   for (const pattern of secretPatterns) {
     if (pattern.test(serialized)) { fail(file, 'possible hard-coded credential detected; inspect before committing'); break; }
