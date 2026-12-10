@@ -47,7 +47,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const content = $json.choices?.[0]?.message?.content;\n\nif (!content) {\n  throw new Error('LLM returned no content');\n}\n\nlet parsed;\ntry {\n  parsed = JSON.parse(content);\n} catch (error) {\n  throw new Error(`LLM returned invalid JSON: ${content}`);\n}\n\nconst originalRequest = $('Normalize Request').first().json;\n\nreturn [{\n  json: {\n    ...parsed,\n    request_id: originalRequest.request_id || null,\n    message: originalRequest.user_message || originalRequest.message || '',\n    user_message: originalRequest.user_message || originalRequest.message || '',\n    conversation_id: originalRequest.conversation_id || null,\n    user: originalRequest.user || null,\n    user_id: originalRequest.user_id || originalRequest.user?.id || null,\n    user_role: originalRequest.user_role || originalRequest.user?.role || null,\n    // Preserve explicit structured routing when supplied by the caller.\n    domain: originalRequest.domain || parsed.domain || null,\n    action: originalRequest.action || parsed.action || null,\n    property_id: originalRequest.property_id || parsed.property_id || parsed.entities?.find(e => e.type === 'property_id')?.value || null,\n    data: originalRequest.data && Object.keys(originalRequest.data).length\n      ? originalRequest.data\n      : (parsed.data || {}),\n    intent: parsed.intent || originalRequest.intent || null\n  }\n}];"
+        "jsCode": "const content = $json.choices?.[0]?.message?.content;\n\nif (!content) {\n  throw new Error('LLM returned no content');\n}\n\nlet parsed;\ntry {\n  parsed = JSON.parse(content);\n} catch (error) {\n  // Do not copy raw model output into execution errors/logs; it may contain user data.\n  throw new Error('LLM returned invalid JSON.');\n}\n\nconst originalRequest = $('Normalize Request').first().json;\n\nreturn [{\n  json: {\n    ...parsed,\n    request_id: originalRequest.request_id || null,\n    message: originalRequest.user_message || originalRequest.message || '',\n    user_message: originalRequest.user_message || originalRequest.message || '',\n    conversation_id: originalRequest.conversation_id || null,\n    user: originalRequest.user || null,\n    user_id: originalRequest.user_id || originalRequest.user?.id || null,\n    user_role: originalRequest.user_role || originalRequest.user?.role || null,\n    // Preserve explicit structured routing when supplied by the caller.\n    domain: originalRequest.domain || parsed.domain || null,\n    action: originalRequest.action || parsed.action || null,\n    property_id: originalRequest.property_id || parsed.property_id || parsed.entities?.find(e => e.type === 'property_id')?.value || null,\n    data: originalRequest.data && Object.keys(originalRequest.data).length\n      ? originalRequest.data\n      : (parsed.data || {}),\n    intent: parsed.intent || originalRequest.intent || null\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -233,18 +233,10 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "wt5audjDyTkPhIKs",
+          "value": "MdiloqcQjEGMNgyd",
           "mode": "list",
-          "cachedResultUrl": "/workflow/wt5audjDyTkPhIKs",
+          "cachedResultUrl": "/workflow/MdiloqcQjEGMNgyd",
           "cachedResultName": "RESTATE AI - AGENT- Sales"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {},
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true
         },
         "options": {
           "waitForSubWorkflow": true
@@ -296,30 +288,10 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "A9rsXXa58348nPBV",
+          "value": "CfM89mSTooLXL5Du",
           "mode": "list",
-          "cachedResultUrl": "/workflow/A9rsXXa58348nPBV",
+          "cachedResultUrl": "/workflow/CfM89mSTooLXL5Du",
           "cachedResultName": "RESTATE AI - Property Management Master"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "request_id": "={{ $json.request_id }}",
-            "conversation_id": "={{ $json.conversation_id }}",
-            "user_id": "={{ $json.user_id || $json.user?.id }}",
-            "user_role": "={{ $json.user_role || $json.user?.role }}",
-            "user_message": "={{ $json.user_message || $json.message || \"\" }}",
-            "action": "={{ $json.action || \"\" }}",
-            "intent": "={{ $json.intent || \"\" }}",
-            "domain": "={{ $json.domain || \"PROPERTY\" }}",
-            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}",
-            "data": "={{ $json.data || {} }}",
-            "updates": "={{ $json.updates || $json.data?.updates || {} }}"
-          },
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
         },
         "options": {
           "waitForSubWorkflow": true
@@ -338,9 +310,9 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "nKy1hSaLrlao1x1Q",
+          "value": "7jB6vDDAd26dagkr",
           "mode": "list",
-          "cachedResultUrl": "/workflow/nKy1hSaLrlao1x1Q",
+          "cachedResultUrl": "/workflow/7jB6vDDAd26dagkr",
           "cachedResultName": "RESTATE AI - MATCHING- ENGINE"
         },
         "workflowInputs": {
@@ -420,26 +392,10 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "WkJgPVfguMosbclf",
+          "value": "lZKs0PURwJUje94k",
           "mode": "list",
-          "cachedResultUrl": "/workflow/WkJgPVfguMosbclf",
+          "cachedResultUrl": "/workflow/lZKs0PURwJUje94k",
           "cachedResultName": "RESTATE AI- Google Workspace master workflow"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "request_id": "={{ $json.request_id }}",
-            "conversation_id": "={{ $json.conversation_id }}",
-            "user_id": "={{ $json.user_id || $json.user?.id }}",
-            "user_role": "={{ $json.user_role || $json.user?.role }}",
-            "action": "={{ $json.action || $json.intent }}",
-            "domain": "={{ $json.domain }}",
-            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}"
-          },
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
         },
         "options": {
           "waitForSubWorkflow": true
@@ -456,35 +412,11 @@
     },
     {
       "parameters": {
-        "workflowId": {
-          "__rl": true,
-          "value": "REPLACE_WITH_WORKFLOW_ID",
-          "mode": "list",
-          "cachedResultUrl": "",
-          "cachedResultName": "Knowledge + Notion"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "request_id": "={{ $json.request_id }}",
-            "conversation_id": "={{ $json.conversation_id }}",
-            "user_id": "={{ $json.user_id || $json.user?.id }}",
-            "user_role": "={{ $json.user_role || $json.user?.role }}",
-            "action": "={{ $json.action || $json.intent }}",
-            "domain": "={{ $json.domain }}",
-            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}"
-          },
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
+        "mode": "runOnceForAllItems",
+        "jsCode": "const request = $input.first()?.json ?? {};\nreturn [{\n  json: {\n    status: 'not_configured',\n    domain: 'KNOWLEDGE',\n    action: request.action || request.intent || null,\n    request_id: request.request_id || null,\n    conversation_id: request.conversation_id || null,\n    user_id: request.user_id || request.user?.id || null,\n    message: 'Knowledge + Notion integration is not configured. Import the missing sub-workflow and connect its workflow ID before enabling this capability.',\n    response: 'Knowledge + Notion integration is not configured.',\n    integration: 'knowledge_notion',\n    requires_configuration: true\n  }\n}];"
       },
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.3,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         0,
         1152
@@ -496,14 +428,20 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "vW9zvd3Ajz6SHQKL",
+          "value": "8dCBJ0xhW0Gpnk6z",
           "mode": "list",
-          "cachedResultUrl": "/workflow/vW9zvd3Ajz6SHQKL",
+          "cachedResultUrl": "/workflow/8dCBJ0xhW0Gpnk6z",
           "cachedResultName": "RESTATE AI - AGENT - Buyer"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
-          "value": {},
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "user_id": "={{ $json.user_id }}",
+            "user_role": "={{ $json.user_role }}",
+            "message": "={{ $json.user_message || $json.message || '' }}"
+          },
           "matchingColumns": [],
           "schema": [
             {
@@ -553,7 +491,7 @@
             }
           ],
           "attemptToConvertTypes": false,
-          "convertFieldsToString": true
+          "convertFieldsToString": false
         },
         "options": {
           "waitForSubWorkflow": true
@@ -572,9 +510,9 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "RsIx885qJ1gCNd7U",
+          "value": "iiUdVD1C3jnwjh3m",
           "mode": "list",
-          "cachedResultUrl": "/workflow/RsIx885qJ1gCNd7U",
+          "cachedResultUrl": "/workflow/iiUdVD1C3jnwjh3m",
           "cachedResultName": "RESTATE AI  CRM (Airtable)"
         },
         "workflowInputs": {
@@ -582,14 +520,125 @@
           "value": {
             "request_id": "={{ $json.request_id }}",
             "conversation_id": "={{ $json.conversation_id }}",
-            "user_id": "={{ $json.user_id || $json.user?.id }}",
-            "user_role": "={{ $json.user_role || $json.user?.role }}",
-            "action": "={{ $json.action || $json.intent }}",
+            "user_id": "={{ $json.user_id }}",
+            "user_role": "={{ $json.user_role }}",
+            "action": "={{ $json.action || $json.intent || '' }}",
             "domain": "={{ $json.domain }}",
-            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}"
+            "property_id": "={{ $json.property_id || '' }}",
+            "data": "={{ $json.data || {} }}",
+            "user_message": "={{ $json.user_message || $json.message || '' }}"
           },
           "matchingColumns": [],
-          "schema": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "user_id",
+              "displayName": "user_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "user_role",
+              "displayName": "user_role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "user_message",
+              "displayName": "user_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "intent",
+              "displayName": "intent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "domain",
+              "displayName": "domain",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "property_id",
+              "displayName": "property_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            },
+            {
+              "id": "updates",
+              "displayName": "updates",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
         },

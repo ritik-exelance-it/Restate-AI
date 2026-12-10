@@ -1,0 +1,27 @@
+name: Validate n8n workflow exports
+
+on:
+  push:
+    branches:
+      - main
+      - production/finalize-n8n-workflows
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Validate workflow exports
+        run: node scripts/validate-n8n-workflows.mjs
