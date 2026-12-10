@@ -215,14 +215,6 @@
           "cachedResultUrl": "/workflow/sbtL4YHJ4LDfpst9",
           "cachedResultName": "RESTATE AI - Property management - Add Property"
         },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {},
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true
-        },
         "options": {}
       },
       "type": "n8n-nodes-base.executeWorkflow",
@@ -242,14 +234,6 @@
           "mode": "list",
           "cachedResultUrl": "/workflow/sQUzNst7ryZtnm8b",
           "cachedResultName": "RESTATE AI - Property management - Get My Properties"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {},
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true
         },
         "options": {}
       },
@@ -271,14 +255,6 @@
           "cachedResultUrl": "/workflow/O350PMOJj8YZpHOZ",
           "cachedResultName": "RESTATE AI - Property management - Update Property"
         },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {},
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true
-        },
         "options": {}
       },
       "type": "n8n-nodes-base.executeWorkflow",
@@ -298,14 +274,6 @@
           "mode": "list",
           "cachedResultUrl": "/workflow/2a0FwoDC7d61Qa66",
           "cachedResultName": "RESTATE AI - Property management - Change Listing Status"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {},
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true
         },
         "options": {}
       },
