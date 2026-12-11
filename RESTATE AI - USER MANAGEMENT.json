@@ -174,20 +174,19 @@
     },
     {
       "parameters": {
+        "authentication": "airtableOAuth2Api",
         "operation": "search",
         "base": {
           "__rl": true,
           "value": "appJg6HtyTrMgHx4B",
           "mode": "list",
-          "cachedResultName": "RESTATE AI — CRM",
-          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+          "cachedResultName": "RESTATE AI — CRM"
         },
         "table": {
           "__rl": true,
           "value": "tblaVxNdbzQ0QHQiu",
           "mode": "list",
-          "cachedResultName": "users",
-          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblaVxNdbzQ0QHQiu"
+          "cachedResultName": "users"
         },
         "filterByFormula": "={{ \"{user id}='\" + String($('Validate User Management Request').first().json.user_id || '').replace(/'/g, \"\\\\'\") + \"'\" }}",
         "returnAll": false,
@@ -204,6 +203,12 @@
       ],
       "id": "b26e1c0e-d427-46c8-93ee-76eb917e450b",
       "name": "Search records",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      },
       "onError": "continueErrorOutput"
     },
     {
@@ -222,20 +227,19 @@
     },
     {
       "parameters": {
+        "authentication": "airtableOAuth2Api",
         "operation": "upsert",
         "base": {
           "__rl": true,
           "value": "appJg6HtyTrMgHx4B",
           "mode": "list",
-          "cachedResultName": "RESTATE AI — CRM",
-          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+          "cachedResultName": "RESTATE AI — CRM"
         },
         "table": {
           "__rl": true,
           "value": "tblaVxNdbzQ0QHQiu",
           "mode": "list",
-          "cachedResultName": "users",
-          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblaVxNdbzQ0QHQiu"
+          "cachedResultName": "users"
         },
         "columns": {
           "mappingMode": "defineBelow",
@@ -245,140 +249,14 @@
             "name": "={{ $json.name }}",
             "phone": "={{ $json.phone }}",
             "status": "={{ $json.status }}",
-            "Requirements": "={{ JSON.stringify($input.first().json.requirements)}}",
+            "Requirements": "={{ $json.requirements }}",
             "Created at": "={{ $json.created_at }}",
-            "Updated at": "={{ $json.updated_at }}"
+            "Updated at": "={{ $json.updated_at }}",
+            "email": "={{ $json.email }}"
           },
           "matchingColumns": [
             "user id"
-          ],
-          "schema": [
-            {
-              "id": "id",
-              "displayName": "id",
-              "required": false,
-              "defaultMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": true,
-              "removed": true
-            },
-            {
-              "id": "user id",
-              "displayName": "user id",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "role",
-              "displayName": "role",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "name",
-              "displayName": "name",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "email",
-              "displayName": "email",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "phone",
-              "displayName": "phone",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "status",
-              "displayName": "status",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "options",
-              "options": [
-                {
-                  "name": "status",
-                  "value": "status"
-                },
-                {
-                  "name": "ACTIVE",
-                  "value": "ACTIVE"
-                },
-                {
-                  "name": "INACTIVE",
-                  "value": "INACTIVE"
-                }
-              ],
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "Requirements",
-              "displayName": "Requirements",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "Created at",
-              "displayName": "Created at",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "Updated at",
-              "displayName": "Updated at",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
+          ]
         },
         "options": {}
       },
@@ -390,6 +268,12 @@
       ],
       "id": "f1ad99e2-270e-480a-b948-da4183179327",
       "name": "Create or update a record",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      },
       "onError": "continueErrorOutput"
     },
     {
@@ -409,7 +293,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input =\n  $('Validate User Management Request').first().json;\n\nconst record = $json?.fields || $json || {};\n\nif (!record.user_id) {\n  return [\n    {\n      json: {\n        status: 'not_found',\n        action: input.action,\n\n        message: 'User profile was not found.',\n\n        request_id: input.request_id,\n        conversation_id: input.conversation_id,\n\n        user: null\n      }\n    }\n  ];\n}\n\nlet requirements = null;\n\nif (record.requirements) {\n  try {\n    requirements =\n      typeof record.requirements === 'string'\n        ? JSON.parse(record.requirements)\n        : record.requirements;\n  } catch {\n    requirements = null;\n  }\n}\n\nreturn [\n  {\n    json: {\n      status: 'success',\n\n      action: input.action,\n\n      request_id: input.request_id,\n      conversation_id: input.conversation_id,\n\n      user: {\n        user_id: record.user_id,\n        role: record.role,\n        name: record.name || null,\n        email: record.email || null,\n        phone: record.phone || null,\n        status: record.status || 'ACTIVE',\n        requirements\n      }\n    }\n  }\n];"
+        "jsCode": "const input = $('Validate User Management Request').first().json;\nconst record = $json?.fields || $json || {};\nconst userId = record['user id'] ?? record.user_id ?? null;\n\nif (!userId) {\n  return [{ json: {\n    status: 'not_found',\n    action: input.action,\n    message: 'User profile was not found.',\n    request_id: input.request_id,\n    conversation_id: input.conversation_id,\n    user: null\n  }}];\n}\n\nlet requirements = null;\nconst rawRequirements = record.Requirements ?? record.requirements ?? null;\n\nif (rawRequirements) {\n  try {\n    requirements = typeof rawRequirements === 'string' ? JSON.parse(rawRequirements) : rawRequirements;\n  } catch {\n    requirements = null;\n  }\n}\n\nreturn [{ json: {\n  status: 'success',\n  action: input.action,\n  request_id: input.request_id,\n  conversation_id: input.conversation_id,\n  user: {\n    user_id: userId,\n    role: record.role,\n    name: record.name || null,\n    email: record.email || null,\n    phone: record.phone || null,\n    status: record.status || 'ACTIVE',\n    requirements\n  }\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -423,7 +307,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input =\n  $('Validate User Management Request').first().json;\n\nconst record = $json?.fields || $json || {};\n\nreturn [\n  {\n    json: {\n      status: 'success',\n\n      action: input.action,\n\n      message:\n        input.action === 'ADD_BUYER'\n          ? 'Buyer profile created successfully.'\n          : 'User profile operation completed successfully.',\n\n      request_id: input.request_id,\n      conversation_id: input.conversation_id,\n\n      user: {\n        user_id:\n          record.user_id ||\n          input.user_id,\n\n        role:\n          record.role ||\n          input.user_role,\n\n        name:\n          record.name ??\n          input.name ??\n          null,\n\n        email:\n          record.email ??\n          input.email ??\n          null,\n\n        phone:\n          record.phone ??\n          input.phone ??\n          null,\n\n        status:\n          record.status ||\n          'ACTIVE'\n      }\n    }\n  }\n];"
+        "jsCode": "const input = $('Validate User Management Request').first().json;\nconst record = $json?.fields || $json || {};\nconst rawRequirements = record.Requirements ?? record.requirements ?? null;\nlet requirements = null;\n\nif (rawRequirements) {\n  try {\n    requirements = typeof rawRequirements === 'string' ? JSON.parse(rawRequirements) : rawRequirements;\n  } catch {\n    requirements = null;\n  }\n}\n\nreturn [{ json: {\n  status: 'success',\n  action: input.action,\n  message: input.action === 'ADD_BUYER' ? 'Buyer profile created successfully.' : 'User profile operation completed successfully.',\n  request_id: input.request_id,\n  conversation_id: input.conversation_id,\n  user: {\n    user_id: record['user id'] ?? record.user_id ?? input.user_id,\n    role: record.role ?? input.user_role,\n    name: record.name ?? input.name ?? null,\n    email: record.email ?? input.email ?? null,\n    phone: record.phone ?? input.phone ?? null,\n    status: record.status || 'ACTIVE',\n    requirements\n  }\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -437,159 +321,34 @@
     },
     {
       "parameters": {
+        "authentication": "airtableOAuth2Api",
         "operation": "update",
         "base": {
           "__rl": true,
           "value": "appJg6HtyTrMgHx4B",
           "mode": "list",
-          "cachedResultName": "RESTATE AI — CRM",
-          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B"
+          "cachedResultName": "RESTATE AI — CRM"
         },
         "table": {
           "__rl": true,
           "value": "tblaVxNdbzQ0QHQiu",
           "mode": "list",
-          "cachedResultName": "users",
-          "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblaVxNdbzQ0QHQiu"
+          "cachedResultName": "users"
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
             "role": "={{ $json.role }}",
             "user id": "={{ $json.user_id }}",
+            "name": "={{ $json.name }}",
+            "email": "={{ $json.email }}",
+            "phone": "={{ $json.phone }}",
             "Updated at": "={{ $json.updated_at }}",
             "Requirements": "={{ $json.requirements }}"
           },
           "matchingColumns": [
             "user id"
-          ],
-          "schema": [
-            {
-              "id": "id",
-              "displayName": "id",
-              "required": false,
-              "defaultMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": true,
-              "removed": true
-            },
-            {
-              "id": "user id",
-              "displayName": "user id",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "role",
-              "displayName": "role",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "name",
-              "displayName": "name",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "email",
-              "displayName": "email",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "phone",
-              "displayName": "phone",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "status",
-              "displayName": "status",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "options",
-              "options": [
-                {
-                  "name": "status",
-                  "value": "status"
-                },
-                {
-                  "name": "ACTIVE",
-                  "value": "ACTIVE"
-                },
-                {
-                  "name": "INACTIVE",
-                  "value": "INACTIVE"
-                }
-              ],
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "Requirements",
-              "displayName": "Requirements",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "Created at",
-              "displayName": "Created at",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "Updated at",
-              "displayName": "Updated at",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
+          ]
         },
         "options": {}
       },
@@ -601,6 +360,12 @@
       ],
       "id": "23ce5d06-6f31-4202-a910-d0d0b62c8230",
       "name": "Update record",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      },
       "onError": "continueErrorOutput"
     },
     {
@@ -652,14 +417,14 @@
     },
     {
       "parameters": {
-        "jsCode": "const rows = $input.all();\nconst row = rows[0]?.json || {};\nconst fields = row.fields || row;\n\nconst upd = $('Prepare User Update').first().json || {};\nconst updates = upd.updates || {};\n\nconst requirements =\n  updates.requirements !== undefined\n    ? JSON.stringify(updates.requirements)\n    : (fields.Requirements ?? fields.requirements ?? '');\n\nreturn [{\n  json: {\n    user_id: upd.user_id,\n    role: upd.role || fields.role || null,\n    requirements,\n    updated_at: updates.updated_at || new Date().toISOString()\n  }\n}];"
+        "jsCode": "const rows = $input.all();\nconst row = rows[0]?.json || {};\nconst fields = row.fields || row;\n\nconst upd = $('Prepare User Update').first().json || {};\nconst updates = upd.updates || {};\n\nconst requirements =\n  updates.requirements !== undefined\n    ? JSON.stringify(updates.requirements)\n    : (fields.Requirements ?? fields.requirements ?? '');\n\nreturn [{\n  json: {\n    user_id: upd.user_id,\n    role: upd.role || fields.role || null,\n    name: updates.name !== undefined ? updates.name : (fields.name ?? null),\n    email: updates.email !== undefined ? updates.email : (fields.email ?? null),\n    phone: updates.phone !== undefined ? updates.phone : (fields.phone ?? null),\n    requirements,\n    updated_at: updates.updated_at || new Date().toISOString()\n  }\n}];"
       },
-      "id": "4a8800c2-d83c-48e3-9aee-f81081203ef4",
+      "id": "abf1c545-0c3c-4358-b3c6-054b7d8cafa6",
       "name": "Merge Profile Update",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1400,
+        1408,
         400
       ]
     },
@@ -667,13 +432,46 @@
       "parameters": {
         "inputSource": "passthrough"
       },
-      "id": "b7232c13-38da-42e4-a095-af1be789c11c",
+      "id": "30f2f490-5740-4489-8c0f-d1de28e13414",
       "name": "When Executed by Another Workflow",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
       "position": [
         -800,
-        300
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ ['UPDATE_BUYER','UPDATE_SELLER_PROFILE'].includes($('Validate User Management Request').first().json.action) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "fe19c2e2-150c-411c-af7e-1fa11cf199c1",
+      "name": "Profile Search Result Router",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        912,
+        288
       ]
     }
   ],
@@ -753,22 +551,6 @@
         ]
       ]
     },
-    "Search records": {
-      "main": [
-        [
-          {
-            "node": "Prepare User Response",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Merge Profile Update",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Prepare User Record": {
       "main": [
         [
@@ -785,17 +567,6 @@
         [
           {
             "node": "Prepare User Response",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Prepare User Update": {
-      "main": [
-        [
-          {
-            "node": "Search records",
             "type": "main",
             "index": 0
           }
@@ -842,6 +613,17 @@
         ]
       ]
     },
+    "Prepare User Update": {
+      "main": [
+        [
+          {
+            "node": "Search records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Merge Profile Update": {
       "main": [
         [
@@ -863,6 +645,35 @@
           }
         ]
       ]
+    },
+    "Search records": {
+      "main": [
+        [
+          {
+            "node": "Profile Search Result Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Profile Search Result Router": {
+      "main": [
+        [
+          {
+            "node": "Merge Profile Update",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare User Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -871,8 +682,10 @@
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "d06e515f-42d3-4f3f-9444-040dee5eadf3",
+  "versionId": "0ee6387d-2c71-4143-aa4e-07650dedcad5",
   "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
     "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
   },
   "nodeGroups": [],

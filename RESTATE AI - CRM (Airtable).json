@@ -770,7 +770,13 @@
         576
       ],
       "id": "03f235f4-1038-4576-8fd4-e0cc785c0fc7",
-      "name": "CRM — Upsert Lead1"
+      "name": "CRM — Upsert Lead1",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
     },
     {
       "parameters": {
@@ -1190,7 +1196,13 @@
       ],
       "id": "86163007-0dbc-4148-a167-880fbc3615ea",
       "name": "CRM — Update Lead1",
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
     },
     {
       "parameters": {
@@ -1467,7 +1479,13 @@
       ],
       "id": "e59d5fdf-2447-4d08-9174-920f5e05a393",
       "name": "CRM — Get User Profile1",
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
     },
     {
       "parameters": {
@@ -1704,7 +1722,13 @@
         1536
       ],
       "id": "74dcbeeb-09fc-4594-bcbf-cf9a75b71dcc",
-      "name": "CRM — Create Activity1"
+      "name": "CRM — Create Activity1",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
     },
     {
       "parameters": {
@@ -1878,7 +1902,13 @@
       ],
       "id": "1db51a47-2160-416a-9134-e669e8128032",
       "name": "CRM — Update User Contact1",
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
     },
     {
       "parameters": {
@@ -2134,7 +2164,13 @@
         768
       ],
       "id": "831c0500-8092-45a5-aaf6-ab9ed5bc5dfc",
-      "name": "Get a record"
+      "name": "Get a record",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
     },
     {
       "parameters": {
@@ -2163,10 +2199,50 @@
         960
       ],
       "id": "ab4b4e62-055d-4122-a4aa-c435f613949f",
-      "name": "Get a record1"
+      "name": "Get a record1",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
     },
     {
-      "parameters": {},
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "request_id"
+            },
+            {
+              "name": "conversation_id"
+            },
+            {
+              "name": "user_id"
+            },
+            {
+              "name": "user_role"
+            },
+            {
+              "name": "action"
+            },
+            {
+              "name": "domain"
+            },
+            {
+              "name": "property_id"
+            },
+            {
+              "name": "data",
+              "type": "object"
+            },
+            {
+              "name": "updates",
+              "type": "object"
+            }
+          ]
+        }
+      },
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -2601,8 +2677,10 @@
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "091f3da1-b767-472e-ae72-593635acaedc",
+  "versionId": "08a58ec4-9e49-46de-966a-8bc381e078ca",
   "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
     "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
   },
   "nodeGroups": [],

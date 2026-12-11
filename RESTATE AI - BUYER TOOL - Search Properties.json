@@ -85,7 +85,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const data = $json;\n\nconst r =\n  data.search_requirements ||\n  data.requirements ||\n  {};\n\nconst normalize = value => {\n  if (\n    value === undefined ||\n    value === null ||\n    value === ''\n  ) {\n    return null;\n  }\n\n  return value;\n};\n\nconst numberOrNull = value => {\n  if (\n    value === undefined ||\n    value === null ||\n    value === ''\n  ) {\n    return null;\n  }\n\n  const n = Number(value);\n\n  return Number.isFinite(n) ? n : null;\n};\n\n// ============================================================\n// BASIC REQUIREMENTS\n// ============================================================\n\nconst location =\n  normalize(r.location);\n\nconst propertyType =\n  normalize(r.property_type);\n\nconst bedrooms =\n  numberOrNull(r.bedrooms);\n\nconst budgetMin =\n  numberOrNull(r.budget_min);\n\nconst budgetMax =\n  numberOrNull(r.budget_max);\n\n// ============================================================\n// PARKING\n// ============================================================\n\nlet parkingMin =\n  numberOrNull(r.parking_min);\n\n// If parking_min was not extracted,\n// try to recover it from the original input text.\nif (parkingMin === null) {\n\n  const possibleText = [\n    data.text,\n    data.query,\n    data.message,\n    data.user_message,\n    data.input,\n    data.prompt\n  ]\n    .filter(value =>\n      typeof value === 'string'\n    )\n    .join(' ');\n\n  const parkingMatch =\n    possibleText.match(\n      /(\\d+)\\s*(?:parking|parkings|car\\s*parking|car\\s*parkings)/i\n    );\n\n  if (parkingMatch) {\n    parkingMin =\n      numberOrNull(\n        parkingMatch[1]\n      );\n  }\n}\n\n// ============================================================\n// OTHER REQUIREMENTS\n// ============================================================\n\nconst carpetArea =\n  numberOrNull(\n    r.minimum_carpet_area_sqft\n  );\n\nconst possession =\n  normalize(\n    r.possession_preference\n  );\n\nconst furnished =\n  normalize(\n    r.furnished_status\n  );\n\nconst amenities =\n  Array.isArray(r.amenities)\n    ? r.amenities\n    : [];\n\nconst purpose =\n  normalize(r.purpose);\n\n// ============================================================\n// REQUIRED FIELDS\n// ============================================================\n\nif (!location) {\n  throw new Error(\n    'Buyer requirement missing: location'\n  );\n}\n\nif (bedrooms === null) {\n  throw new Error(\n    'Buyer requirement missing: bedrooms'\n  );\n}\n\n// Budget is OPTIONAL.\n// Do NOT throw an error when budget is null.\n\n// ============================================================\n// OUTPUT\n// ============================================================\n\nreturn [\n  {\n    json: {\n      ...data,\n\n      search_requirements: {\n        location,\n        property_type:\n          propertyType || 'apartment',\n\n        bedrooms,\n\n        budget_min:\n          budgetMin,\n\n        budget_max:\n          budgetMax,\n\n        possession_preference:\n          possession,\n\n        parking_min:\n          parkingMin,\n\n        furnished_status:\n          furnished,\n\n        minimum_carpet_area_sqft:\n          carpetArea,\n\n        amenities,\n\n        purpose\n      }\n    }\n  }\n];"
+        "jsCode": "const data = $json || {};\nconst r = data.search_requirements || data.requirements || {};\n\nconst normalize = value => value === undefined || value === null || value === '' ? null : value;\nconst numberOrNull = value => {\n  if (value === undefined || value === null || value === '') return null;\n  const n = Number(value);\n  return Number.isFinite(n) ? n : null;\n};\n\nconst location = normalize(r.location);\nconst propertyType = normalize(r.property_type);\nconst bedrooms = numberOrNull(r.bedrooms);\nconst budgetMin = numberOrNull(r.budget_min);\nconst budgetMax = numberOrNull(r.budget_max);\nlet parkingMin = numberOrNull(r.parking_min);\nconst carpetArea = numberOrNull(r.minimum_carpet_area_sqft);\nconst possession = normalize(r.possession_preference);\nconst furnished = normalize(r.furnished_status);\nconst amenities = Array.isArray(r.amenities) ? r.amenities : [];\nconst purpose = normalize(r.purpose);\nconst errors = [];\n\nif (!location) errors.push('Buyer requirement missing: location');\nif (bedrooms === null) errors.push('Buyer requirement missing: bedrooms');\n\nif (parkingMin === null) {\n  const text = [data.text, data.query, data.message, data.user_message, data.input, data.prompt]\n    .filter(value => typeof value === 'string').join(' ');\n  const match = text.match(/(\\d+)\\s*(?:parking|parkings|car\\s*parking|car\\s*parkings)/i);\n  if (match) parkingMin = numberOrNull(match[1]);\n}\n\nreturn [{ json: {\n  ...data,\n  valid: errors.length === 0,\n  validation_errors: errors,\n  search_requirements: {\n    location,\n    property_type: propertyType || 'apartment',\n    bedrooms,\n    budget_min: budgetMin,\n    budget_max: budgetMax,\n    possession_preference: possession,\n    parking_min: parkingMin,\n    furnished_status: furnished,\n    minimum_carpet_area_sqft: carpetArea,\n    amenities,\n    purpose\n  }\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -98,6 +98,7 @@
     },
     {
       "parameters": {
+        "authentication": "airtableOAuth2Api",
         "operation": "search",
         "base": {
           "__rl": true,
@@ -125,11 +126,17 @@
         208
       ],
       "id": "4d30d29f-09fa-4dc9-a560-b8cc8d6dd357",
-      "name": "Airtable — Properties"
+      "name": "Airtable — Properties",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
     },
     {
       "parameters": {
-        "jsCode": "const items = $input.all();\n\nconst validated = $('Validate Property Search').first().json;\nconst req = validated.search_requirements || validated;\n\nconst norm = v => String(v ?? \"\").trim().toLowerCase();\n\nconst location = norm(req.location);\nconst propertyType = norm(req.property_type);\n\nconst bedrooms =\n  req.bedrooms !== null &&\n  req.bedrooms !== undefined &&\n  req.bedrooms !== \"\"\n    ? Number(req.bedrooms)\n    : null;\n\nconst budgetMin =\n  req.budget_min !== null &&\n  req.budget_min !== undefined &&\n  req.budget_min !== \"\"\n    ? Number(req.budget_min)\n    : null;\n\nconst budgetMax =\n  req.budget_max !== null &&\n  req.budget_max !== undefined &&\n  req.budget_max !== \"\"\n    ? Number(req.budget_max)\n    : null;\n\nconst possession =\n  norm(req.possession_preference);\n\nconst parkingMin =\n  req.parking_min !== null &&\n  req.parking_min !== undefined &&\n  req.parking_min !== \"\"\n    ? Number(req.parking_min)\n    : null;\n\nconst furnished =\n  norm(req.furnished_status);\n\nconst minCarpet =\n  req.minimum_carpet_area_sqft !== null &&\n  req.minimum_carpet_area_sqft !== undefined &&\n  req.minimum_carpet_area_sqft !== \"\"\n    ? Number(req.minimum_carpet_area_sqft)\n    : null;\n\nconst amenities =\n  Array.isArray(req.amenities)\n    ? req.amenities.map(norm).filter(Boolean)\n    : [];\n\nconst results = [];\n\nfor (const item of items) {\n\n  const p = item.json.fields || item.json;\n\n  // AVAILABLE\n  if (\n    norm(p.listing_status) !== \"available\"\n  ) {\n    continue;\n  }\n\n  // LOCATION\n  if (\n    location &&\n    norm(p.location) !== location\n  ) {\n    continue;\n  }\n\n  // PROPERTY TYPE\n  if (\n    propertyType &&\n    norm(p.property_type) !== propertyType\n  ) {\n    continue;\n  }\n\n  // BEDROOMS\n  if (\n    bedrooms !== null &&\n    Number(p.bedrooms || 0) !== bedrooms\n  ) {\n    continue;\n  }\n\n  // MIN BUDGET\n  if (\n    budgetMin !== null &&\n    Number(p.price || 0) < budgetMin\n  ) {\n    continue;\n  }\n\n  // MAX BUDGET\n  if (\n    budgetMax !== null &&\n    Number(p.price || 0) > budgetMax\n  ) {\n    continue;\n  }\n\n  // POSSESSION\n  if (\n    possession &&\n    norm(p.possession) !== possession\n  ) {\n    continue;\n  }\n\n  // PARKING\n  if (\n    parkingMin !== null &&\n    Number(p.parking || 0) < parkingMin\n  ) {\n    continue;\n  }\n\n  // FURNISHING\n  if (\n    furnished &&\n    norm(p.furnished_status) !== furnished\n  ) {\n    continue;\n  }\n\n  // CARPET AREA\n  if (\n    minCarpet !== null &&\n    Number(p.carpet_area_sqft || 0) < minCarpet\n  ) {\n    continue;\n  }\n\n  // AMENITIES\n  if (amenities.length) {\n\n    const propertyAmenities =\n      norm(p.amenities)\n        .split(\";\")\n        .map(a => a.trim());\n\n    const hasAllAmenities =\n      amenities.every(a =>\n        propertyAmenities.includes(a)\n      );\n\n    if (!hasAllAmenities) {\n      continue;\n    }\n  }\n\n  // ADD PROPERTY\n  results.push({\n    property_id: p.property_id,\n    project_name: p.project_name,\n    builder: p.builder,\n    property_type: p.property_type,\n    listing_status: p.listing_status,\n    location: p.location,\n    city: p.city,\n    bedrooms: Number(p.bedrooms || 0),\n    bathrooms: Number(p.bathrooms || 0),\n    carpet_area_sqft: Number(p.carpet_area_sqft || 0),\n    price: Number(p.price || 0),\n    possession: p.possession,\n    parking: Number(p.parking || 0),\n    floor: Number(p.floor || 0),\n    total_floors: Number(p.total_floors || 0),\n    amenities: p.amenities || \"\",\n    rera_status: p.rera_status || \"\",\n    furnished_status: p.furnished_status || \"\",\n    last_verified: p.last_verified || null,\n    description: p.description || \"\"\n  });\n}\n\n// ALWAYS RETURN ONE WRAPPED ITEM\n\nreturn [{\n  json: {\n    property_count: results.length,\n    properties: results,\n    no_matches: results.length === 0\n  }\n}];"
+        "jsCode": "const items = $input.all();\nconst validated = $('Validate Property Search').first().json;\nconst req = validated.search_requirements || validated;\nconst norm = value => String(value ?? '').trim().toLowerCase();\nconst location = norm(req.location);\nconst propertyType = norm(req.property_type);\nconst bedrooms = req.bedrooms === null || req.bedrooms === undefined ? null : Number(req.bedrooms);\nconst budgetMin = req.budget_min === null || req.budget_min === undefined ? null : Number(req.budget_min);\nconst budgetMax = req.budget_max === null || req.budget_max === undefined ? null : Number(req.budget_max);\nconst possession = norm(req.possession_preference);\nconst parkingMin = req.parking_min === null || req.parking_min === undefined ? null : Number(req.parking_min);\nconst furnished = norm(req.furnished_status);\nconst minCarpet = req.minimum_carpet_area_sqft === null || req.minimum_carpet_area_sqft === undefined ? null : Number(req.minimum_carpet_area_sqft);\nconst amenities = Array.isArray(req.amenities) ? req.amenities.map(norm).filter(Boolean) : [];\nconst results = [];\n\nfor (const item of items) {\n  const p = item.json.fields || item.json;\n  const verification = norm(p.verification_status);\n  const rera = norm(p.rera_status);\n\n  if (norm(p.listing_status) !== 'available') continue;\n  if (verification ? verification !== 'verified' : rera !== 'registered') continue;\n  if (location && norm(p.location) !== location) continue;\n  if (propertyType && norm(p.property_type) !== propertyType) continue;\n  if (bedrooms !== null && Number(p.bedrooms || 0) !== bedrooms) continue;\n  if (budgetMin !== null && Number(p.price || 0) < budgetMin) continue;\n  if (budgetMax !== null && Number(p.price || 0) > budgetMax) continue;\n  if (possession && norm(p.possession) !== possession) continue;\n  if (parkingMin !== null && Number(p.parking || 0) < parkingMin) continue;\n  if (furnished && norm(p.furnished_status) !== furnished) continue;\n  if (minCarpet !== null && Number(p.carpet_area_sqft || 0) < minCarpet) continue;\n\n  if (amenities.length) {\n    const propertyAmenities = norm(p.amenities).split(';').map(a => a.trim()).filter(Boolean);\n    if (!amenities.every(a => propertyAmenities.includes(a))) continue;\n  }\n\n  results.push({\n    property_id: p.property_id,\n    project_name: p.project_name,\n    builder: p.builder,\n    property_type: p.property_type,\n    listing_status: p.listing_status,\n    verification_status: p.verification_status ?? null,\n    location: p.location,\n    city: p.city,\n    bedrooms: Number(p.bedrooms || 0),\n    bathrooms: Number(p.bathrooms || 0),\n    carpet_area_sqft: Number(p.carpet_area_sqft || 0),\n    price: Number(p.price || 0),\n    possession: p.possession,\n    parking: Number(p.parking || 0),\n    floor: Number(p.floor || 0),\n    total_floors: Number(p.total_floors || 0),\n    amenities: p.amenities || '',\n    rera_status: p.rera_status || '',\n    furnished_status: p.furnished_status || '',\n    last_verified: p.last_verified || null,\n    description: p.description || ''\n  });\n}\n\nreturn [{ json: { property_count: results.length, properties: results, no_matches: results.length === 0 } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -367,6 +374,52 @@
       ],
       "id": "e0ea617f-e265-4d89-9a96-405ba7ade315",
       "name": "Switch"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "33511098-64b2-4550-a29f-c0ef28bec91d",
+      "name": "Property Search Validation Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        784,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json || {};\n\nreturn [{ json: {\n  status: 'validation_error',\n  action: 'SEARCH_PROPERTIES',\n  message: 'Property search request failed validation.',\n  request_id: d.request_id || null,\n  conversation_id: d.conversation_id || null,\n  user_id: d.user_id || null,\n  user_role: d.user_role || null,\n  errors: Array.isArray(d.validation_errors) ? d.validation_errors : ['Invalid property search request.']\n}}];"
+      },
+      "id": "d70a3abf-64a2-4b7c-87fe-edbd57c2e9d0",
+      "name": "Prepare Property Search Validation Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1008,
+        -96
+      ]
     }
   ],
   "pinData": {
@@ -424,12 +477,7 @@
       "main": [
         [
           {
-            "node": "Merge",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Airtable — Properties",
+            "node": "Property Search Validation Gate",
             "type": "main",
             "index": 0
           }
@@ -596,6 +644,29 @@
           }
         ]
       ]
+    },
+    "Property Search Validation Gate": {
+      "main": [
+        [
+          {
+            "node": "Airtable — Properties",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Property Search Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -604,8 +675,10 @@
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "1fc146e1-84c8-460c-a906-61ac2f51e450",
+  "versionId": "b1227bed-bb13-4470-97c3-5a5cf0c88e5a",
   "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
     "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
   },
   "nodeGroups": [],

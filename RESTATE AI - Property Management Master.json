@@ -16,7 +16,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const d = $json || {};\n\nreturn [\n  {\n    json: {\n      request_id: d.request_id || null,\n      conversation_id: d.conversation_id || null,\n      action: String(d.action || '').trim().toUpperCase(),\n      user_id: d.user_id || null,\n      user_role: d.user_role || null,\n      lead_id: d.lead_id ?? null,\n      property_id: d.property_id ?? null,\n      data: d.data || {}\n    }\n  }\n];"
+        "jsCode": "const d = $json || {};\nconst data = d.data && typeof d.data === 'object' ? d.data : {};\n\nreturn [{ json: {\n  request_id: d.request_id || null,\n  conversation_id: d.conversation_id || null,\n  action: String(d.action || '').trim().toUpperCase(),\n  user_id: d.user_id || null,\n  user_role: d.user_role || null,\n  lead_id: d.lead_id ?? null,\n  property_id: d.property_id ?? data.property_id ?? null,\n  data\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -29,7 +29,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const d = $json || {};\nconst errors = [];\n\nconst validActions = [\n  'ADD_PROPERTY',\n  'GET_MY_PROPERTIES',\n  'UPDATE_PROPERTY',\n  'CHANGE_LISTING_STATUS'\n];\n\nif (!d.action) {\n  errors.push('action is required');\n} else if (!validActions.includes(d.action)) {\n  errors.push(`Unsupported property management action: ${d.action}`);\n}\n\nif (!d.request_id) {\n  errors.push('request_id is required');\n}\n\nif (!d.conversation_id) {\n  errors.push('conversation_id is required');\n}\n\nif (!d.user_id) {\n  errors.push('user_id is required');\n}\n\nif (!d.user_role) {\n  errors.push('user_role is required');\n}\n\nif (d.user_role !== 'seller' && d.user_role !== 'agent') {\n  errors.push('user_role must be seller or agent');\n}\n\nreturn [\n  {\n    json: {\n      ...d,\n      validation: {\n        valid: errors.length === 0,\n        errors\n      }\n    }\n  }\n];"
+        "jsCode": "const d = $json || {};\nconst data = d.data && typeof d.data === 'object' ? d.data : {};\nconst action = String(d.action || '').trim().toUpperCase();\nconst userRole = String(d.user_role || '').trim().toLowerCase();\nconst propertyId = d.property_id ?? data.property_id ?? null;\nconst errors = [];\nconst validActions = ['ADD_PROPERTY', 'GET_MY_PROPERTIES', 'GET_PROPERTY', 'UPDATE_PROPERTY', 'CHANGE_LISTING_STATUS'];\n\nif (!action) errors.push('action is required');\nelse if (!validActions.includes(action)) errors.push(`Unsupported property management action: ${action}`);\nif (!d.request_id) errors.push('request_id is required');\nif (!d.conversation_id) errors.push('conversation_id is required');\nif (!d.user_id) errors.push('user_id is required');\nif (!userRole) errors.push('user_role is required');\nif (userRole !== 'seller') errors.push('user_role must be seller');\nif (action === 'GET_PROPERTY' && !propertyId) errors.push('property_id is required for GET_PROPERTY');\n\nreturn [{ json: {\n  ...d,\n  action,\n  user_role: userRole,\n  property_id: propertyId,\n  validation: { valid: errors.length === 0, errors }\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -127,7 +127,7 @@
                 },
                 "conditions": [
                   {
-                    "leftValue": "={{ $json.action }}",
+                    "leftValue": "={{ $json.route_action || $json.action }}",
                     "rightValue": "GET_MY_PROPERTIES",
                     "operator": {
                       "type": "string",
@@ -215,27 +215,7 @@
           "cachedResultUrl": "/workflow/sbtL4YHJ4LDfpst9",
           "cachedResultName": "RESTATE AI - Property management - Add Property"
         },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "request_id": "={{ $json.request_id }}",
-            "conversation_id": "={{ $json.conversation_id }}",
-            "user_id": "={{ $json.user_id }}",
-            "user_role": "={{ $json.user_role }}",
-            "action": "={{ $json.action }}",
-            "property_id": "={{ $json.property_id }}",
-            "data": "={{ $json.data || {} }}",
-            "updates": "={{ $json.updates || $json.data?.updates || {} }}",
-            "property": "={{ $json.property || $json.data || {} }}"
-          },
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
+        "options": {}
       },
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
@@ -255,26 +235,7 @@
           "cachedResultUrl": "/workflow/sQUzNst7ryZtnm8b",
           "cachedResultName": "RESTATE AI - Property management - Get My Properties"
         },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "request_id": "={{ $json.request_id }}",
-            "conversation_id": "={{ $json.conversation_id }}",
-            "user_id": "={{ $json.user_id }}",
-            "user_role": "={{ $json.user_role }}",
-            "action": "={{ $json.action }}",
-            "property_id": "={{ $json.property_id }}",
-            "data": "={{ $json.data || {} }}",
-            "updates": "={{ $json.updates || $json.data?.updates || {} }}"
-          },
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
+        "options": {}
       },
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
@@ -294,26 +255,7 @@
           "cachedResultUrl": "/workflow/O350PMOJj8YZpHOZ",
           "cachedResultName": "RESTATE AI - Property management - Update Property"
         },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "request_id": "={{ $json.request_id }}",
-            "conversation_id": "={{ $json.conversation_id }}",
-            "user_id": "={{ $json.user_id }}",
-            "user_role": "={{ $json.user_role }}",
-            "action": "={{ $json.action }}",
-            "property_id": "={{ $json.property_id }}",
-            "data": "={{ $json.data || {} }}",
-            "updates": "={{ $json.updates || $json.data?.updates || {} }}"
-          },
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
+        "options": {}
       },
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
@@ -333,26 +275,7 @@
           "cachedResultUrl": "/workflow/2a0FwoDC7d61Qa66",
           "cachedResultName": "RESTATE AI - Property management - Change Listing Status"
         },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "request_id": "={{ $json.request_id }}",
-            "conversation_id": "={{ $json.conversation_id }}",
-            "user_id": "={{ $json.user_id }}",
-            "user_role": "={{ $json.user_role }}",
-            "action": "={{ $json.action }}",
-            "property_id": "={{ $json.property_id }}",
-            "data": "={{ $json.data || {} }}",
-            "updates": "={{ $json.updates || $json.data?.updates || {} }}"
-          },
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
+        "options": {}
       },
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
@@ -365,7 +288,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const d = $json || {};\n\nconst source =\n  d.data && typeof d.data === 'object'\n    ? d.data\n    : {};\n\nconst property = {\n  property_id: d.property_id ?? source.property_id ?? null,\n\n  project_name:\n    source.project_name ??\n    source.title ??\n    '',\n\n  builder:\n    source.builder ??\n    '',\n\n  property_type:\n    source.property_type ??\n    '',\n\n  location:\n    source.location ??\n    source.locality ??\n    '',\n\n  city:\n    source.city ??\n    '',\n\n  bedrooms:\n    source.bedrooms ?? null,\n\n  bathrooms:\n    source.bathrooms ?? null,\n\n  carpet_area_sqft:\n    source.carpet_area_sqft ?? null,\n\n  price:\n    source.price ?? null,\n\n  seller_details:\n    source.seller_details ??\n    null,\n\n  full_address:\n    source.full_address ??\n    null,\n\n  amenities:\n    source.amenities ??\n    [],\n\n  photos:\n    source.photos ??\n    []\n};\n\nreturn [\n  {\n    json: {\n      ...d,\n\n      property,\n\n      data: {\n        ...source\n      }\n    }\n  }\n];"
+        "jsCode": "const d = $json || {};\nconst source = d.data && typeof d.data === 'object' ? d.data : {};\n\nconst property = {\n  property_id: d.property_id ?? source.property_id ?? null,\n  project_name: source.project_name ?? source.title ?? '',\n  builder: source.builder ?? '',\n  property_type: source.property_type ?? '',\n  location: source.location ?? source.locality ?? '',\n  city: source.city ?? '',\n  bedrooms: source.bedrooms ?? null,\n  bathrooms: source.bathrooms ?? null,\n  carpet_area_sqft: source.carpet_area_sqft ?? null,\n  price: source.price ?? null,\n  seller_details: source.seller_details ?? null,\n  full_address: source.full_address ?? null,\n  amenities: source.amenities ?? [],\n  photos: source.photos ?? []\n};\n\nreturn [{ json: {\n  ...d,\n  route_action: d.action === 'GET_PROPERTY' ? 'GET_MY_PROPERTIES' : d.action,\n  property_id: d.property_id ?? source.property_id ?? null,\n  listing_status: source.listing_status ?? source.status ?? source.new_status ?? null,\n  status: source.status ?? source.new_status ?? null,\n  new_status: source.new_status ?? source.status ?? null,\n  property,\n  data: { ...source }\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -480,8 +403,10 @@
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "cd8c6b39-f1dc-4edd-924c-0361e79a42ac",
+  "versionId": "abf7fffe-fc94-46c0-984d-8ae0e8740edc",
   "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
     "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
   },
   "nodeGroups": [],

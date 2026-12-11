@@ -602,7 +602,13 @@
         192
       ],
       "id": "51624ed7-0f5b-4a63-826b-b7e7edd0dbf0",
-      "name": "create property"
+      "name": "create property",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
     },
     {
       "parameters": {
@@ -699,7 +705,13 @@
         96
       ],
       "id": "21e80b98-6e99-4cfd-9d89-e4b4314f9aff",
-      "name": "Search records"
+      "name": "Search records",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
     }
   ],
   "pinData": {
@@ -846,8 +858,10 @@
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "43a6461c-e479-4c56-85f2-d9469cc0c5a8",
+  "versionId": "040cd19e-4829-4802-a155-76873c03d473",
   "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
     "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
   },
   "nodeGroups": [],

@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "jsCode": "const records = $input.all();\n\nreturn records.map(item => {\n  const fields =\n    item.json.fields || item.json;\n\n  return {\n    json: {\n      lead_id:\n        fields.lead_id || null,\n\n      name:\n        fields.name || null,\n\n      lead_type:\n        fields.lead_type || null,\n\n      status:\n        fields.status || null,\n\n      assigned_agent:\n        fields.assigned_agent || null,\n\n      source:\n        fields.source || null,\n\n      budget_min:\n        Number(fields.budget_min || 0),\n\n      budget_max:\n        Number(fields.budget_max || 0),\n\n      preferred_location:\n        fields.preferred_location || null,\n\n      property_type:\n        fields.property_type || null,\n\n      bedrooms:\n        Number(fields.bedrooms || 0),\n\n      last_contact_date:\n        fields.last_contact_date || null,\n\n      last_activity_date:\n        fields.last_activity_date || null,\n\n      engagement_score:\n        Number(fields.engagement_score || 0),\n\n      intent_score:\n        Number(fields.intent_score || 0),\n\n      urgency:\n        fields.urgency || \"Low\",\n\n      notes:\n        fields.notes || \"\"\n    }\n  };\n});"
+        "jsCode": "const records = $input.all();\nconst meaningful = records.filter(item => {\n  const fields = item.json.fields || item.json;\n  return fields && (fields.lead_id || fields.name || fields.assigned_agent);\n});\n\nif (!meaningful.length) return [{ json: { no_leads: true } }];\n\nreturn meaningful.map(item => {\n  const fields = item.json.fields || item.json;\n  return { json: {\n    lead_id: fields.lead_id || null,\n    name: fields.name || null,\n    lead_type: fields.lead_type || null,\n    status: fields.status || null,\n    assigned_agent: fields.assigned_agent || null,\n    source: fields.source || null,\n    budget_min: Number(fields.budget_min || 0),\n    budget_max: Number(fields.budget_max || 0),\n    preferred_location: fields.preferred_location || null,\n    property_type: fields.property_type || null,\n    bedrooms: Number(fields.bedrooms || 0),\n    last_contact_date: fields.last_contact_date || null,\n    last_activity_date: fields.last_activity_date || null,\n    engagement_score: Number(fields.engagement_score || 0),\n    intent_score: Number(fields.intent_score || 0),\n    urgency: fields.urgency || 'Low',\n    notes: fields.notes || ''\n  }};\n});"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -16,7 +16,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const leads = $input.all();\n\nconst now = new Date();\n\nfunction daysSince(dateString) {\n  if (!dateString) return 999;\n\n  const date = new Date(dateString);\n\n  if (Number.isNaN(date.getTime())) {\n    return 999;\n  }\n\n  return Math.floor(\n    (now - date) / (1000 * 60 * 60 * 24)\n  );\n}\n\nfunction urgencyScore(urgency) {\n  switch (String(urgency).toLowerCase()) {\n    case \"critical\":\n      return 100;\n    case \"high\":\n      return 85;\n    case \"medium\":\n      return 65;\n    case \"low\":\n      return 35;\n    default:\n      return 50;\n  }\n}\n\nfunction statusScore(status) {\n  switch (String(status).toLowerCase()) {\n    case \"negotiation\":\n      return 100;\n    case \"site visit\":\n      return 95;\n    case \"qualified\":\n      return 85;\n    case \"contacted\":\n      return 65;\n    case \"new\":\n      return 55;\n    case \"inactive\":\n      return 25;\n    default:\n      return 50;\n  }\n}\n\nreturn leads.map(item => {\n  const lead = item.json;\n\n  const engagement =\n    Number(lead.engagement_score || 0);\n\n  const intent =\n    Number(lead.intent_score || 0);\n\n  const urgency =\n    urgencyScore(lead.urgency);\n\n  const status =\n    statusScore(lead.status);\n\n  const days =\n    daysSince(lead.last_contact_date);\n\n  let recency = 100;\n\n  if (days <= 1) recency = 100;\n  else if (days <= 3) recency = 90;\n  else if (days <= 7) recency = 75;\n  else if (days <= 14) recency = 50;\n  else recency = 25;\n\n  const score =\n    (\n      engagement * 0.25 +\n      intent * 0.30 +\n      urgency * 0.20 +\n      status * 0.15 +\n      recency * 0.10\n    );\n\n  return {\n    json: {\n      ...lead,\n\n      days_since_contact: days,\n\n      scoring: {\n        engagement,\n        intent,\n        urgency,\n        status,\n        recency\n      },\n\n      priority_score:\n        Math.round(score)\n    }\n  };\n});"
+        "jsCode": "const leads = $input.all();\nif (leads.some(item => item.json.no_leads)) return [{ json: { no_leads: true } }];\n\nconst now = new Date();\nfunction daysSince(dateString) { if (!dateString) return 999; const date = new Date(dateString); if (Number.isNaN(date.getTime())) return 999; return Math.floor((now-date)/(1000*60*60*24)); }\nfunction urgencyScore(urgency) { switch(String(urgency).toLowerCase()){case 'critical':return 100;case 'high':return 85;case 'medium':return 65;case 'low':return 35;default:return 50;} }\nfunction statusScore(status) { switch(String(status).toLowerCase()){case 'negotiation':return 100;case 'site visit':return 95;case 'qualified':return 85;case 'contacted':return 65;case 'new':return 55;case 'inactive':return 25;default:return 50;} }\n\nreturn leads.map(item => {\n  const lead=item.json;\n  const engagement=Number(lead.engagement_score||0);\n  const intent=Number(lead.intent_score||0);\n  const urgency=urgencyScore(lead.urgency);\n  const status=statusScore(lead.status);\n  const days=daysSince(lead.last_contact_date);\n  let recency=100;\n  if(days<=1)recency=100;else if(days<=3)recency=90;else if(days<=7)recency=75;else if(days<=14)recency=50;else recency=25;\n  const score=engagement*0.25+intent*0.30+urgency*0.20+status*0.15+recency*0.10;\n  return { json: { ...lead, days_since_contact:days, scoring:{engagement,intent,urgency,status,recency}, priority_score:Math.round(score) } };\n});"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -29,7 +29,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const leads = $input.all();\n\nreturn leads\n  .sort(\n    (a, b) =>\n      Number(b.json.priority_score || 0) -\n      Number(a.json.priority_score || 0)\n  )\n  .map((item, index) => ({\n    json: {\n      ...item.json,\n      priority_rank: index + 1\n    }\n  }));"
+        "jsCode": "const leads=$input.all();\nif(leads.some(item=>item.json.no_leads)) return [{json:{no_leads:true}}];\nreturn leads.sort((a,b)=>Number(b.json.priority_score||0)-Number(a.json.priority_score||0)).map((item,index)=>({json:{...item.json,priority_rank:index+1}}));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -115,7 +115,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $json;\n\nconst userId = input.user_id;\nconst role = input.user_role || \"agent\";\n\nif (!userId) {\n  throw new Error(\"Unauthorized: user_id is required\");\n}\n\nconst allowedRoles = [\n  \"agent\",\n  \"sales_manager\",\n  \"admin\"\n];\n\nif (!allowedRoles.includes(role)) {\n  throw new Error(\n    `Forbidden: role '${role}' cannot access sales leads`\n  );\n}\n\nreturn [\n  {\n    json: {\n      authorized: true,\n      user_id: userId,\n      user_role: role,\n      request_id: input.request_id || null,\n      conversation_id: input.conversation_id || null,\n      user_message: input.user_message || \"\"\n    }\n  }\n];"
+        "jsCode": "const input = $json || {};\nconst userId = input.user_id || null;\nconst role = String(input.user_role || '').trim().toLowerCase();\nconst errors = [];\n\nif (!userId) errors.push('user_id is required');\nif (!role) errors.push('user_role is required');\nif (role && !['agent', 'sales_manager', 'admin'].includes(role)) errors.push(`role '${role}' cannot access sales leads`);\nif (!input.request_id) errors.push('request_id is required');\nif (!input.conversation_id) errors.push('conversation_id is required');\n\nreturn [{ json: {\n  valid: errors.length === 0,\n  errors,\n  authorized: errors.length === 0,\n  user_id: userId,\n  user_role: role || null,\n  request_id: input.request_id || null,\n  conversation_id: input.conversation_id || null,\n  user_message: input.user_message || ''\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -128,6 +128,7 @@
     },
     {
       "parameters": {
+        "authentication": "airtableOAuth2Api",
         "operation": "search",
         "base": {
           "__rl": true,
@@ -143,7 +144,7 @@
           "cachedResultName": "Leads",
           "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblO1zAMKHJOfejdz"
         },
-        "filterByFormula": "={{ \"{assigned_agent}='\" + String($json.user_id || '') + \"'\" }}",
+        "filterByFormula": "={{ \"{assigned_agent} = \" + JSON.stringify($('validate tool request').first().json.user_id) }}",
         "options": {}
       },
       "type": "n8n-nodes-base.airtable",
@@ -153,7 +154,14 @@
         0
       ],
       "id": "8b2d9689-8876-4de8-a5a7-e0fbec8e7784",
-      "name": "Airtable — Leads"
+      "name": "Airtable — Leads",
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
     },
     {
       "parameters": {
@@ -184,7 +192,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const items = $input.all();\n\nconst leads = items.map(item => item.json);\n\nreturn [\n  {\n    json: {\n      lead_count: leads.length,\n      leads\n    }\n  }\n];"
+        "jsCode": "const items=$input.all();\nif(items.some(item=>item.json.no_leads)) return [{json:{lead_count:0,leads:[],no_leads:true}}];\nconst leads=items.map(item=>item.json);\nreturn [{json:{lead_count:leads.length,leads}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -207,6 +215,52 @@
       ],
       "id": "1b9bda98-a566-4f8a-a2f5-867da4693e9d",
       "name": "Parse Sales Intelligence"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "d7c14b1d-25b0-4eba-a5c9-085d63dfda07",
+      "name": "Sales Lead Request Validation Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json || {};\n\nreturn [{ json: {\n  status: 'validation_error',\n  action: 'GET_MY_LEADS',\n  message: 'Lead-tool request failed validation.',\n  request_id: d.request_id || null,\n  conversation_id: d.conversation_id || null,\n  user_id: d.user_id || null,\n  user_role: d.user_role || null,\n  errors: Array.isArray(d.errors) ? d.errors : ['Invalid lead-tool request.']\n}}];"
+      },
+      "id": "6a225669-670a-4dc8-b785-c201db8ff328",
+      "name": "Prepare Sales Lead Validation Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        -96
+      ]
     }
   ],
   "pinData": {
@@ -277,17 +331,6 @@
         ]
       ]
     },
-    "validate tool request": {
-      "main": [
-        [
-          {
-            "node": "Airtable — Leads",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Airtable — Leads": {
       "main": [
         [
@@ -342,6 +385,35 @@
           }
         ]
       ]
+    },
+    "validate tool request": {
+      "main": [
+        [
+          {
+            "node": "Sales Lead Request Validation Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sales Lead Request Validation Gate": {
+      "main": [
+        [
+          {
+            "node": "Airtable — Leads",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Sales Lead Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -350,8 +422,10 @@
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "508b4e57-73ba-4a5b-ad88-b21ad080ed1b",
+  "versionId": "f0978ac9-38b3-4992-8039-e8a7e73029c1",
   "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
     "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
   },
   "nodeGroups": [],

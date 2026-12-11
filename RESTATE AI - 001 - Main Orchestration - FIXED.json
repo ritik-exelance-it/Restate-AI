@@ -12,7 +12,7 @@
       "typeVersion": 2.1,
       "position": [
         -1120,
-        576
+        1056
       ],
       "id": "a5c0d559-59b1-4204-9d4f-c9b6e2df4108",
       "name": "Webhook",
@@ -20,13 +20,13 @@
     },
     {
       "parameters": {
-        "jsCode": "const body = $json.body || $json;\n\nfunction generateId() {\n  return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;\n}\n\nconst structuredRequest = Boolean(body.action || body.domain || body.data);\nconst message = String(\n  body.message ?? body.user_message ?? ''\n).trim();\n\n// Accept both normal chat requests and structured requests passed directly\n// from another workflow/test node.\nif (!message && !structuredRequest) {\n  throw new Error('message is required');\n}\n\nconst requestId = body.request_id || generateId();\nconst conversationId = body.conversation_id || generateId();\nconst userId = body.user_id || body.user?.id || 'demo_user';\nconst userRole = String(body.user_role || body.user?.role || 'agent').trim().toLowerCase();\n\n// If a structured request has no natural-language message, create a safe\n// internal message so the orchestrator can still run without losing data.\nconst effectiveMessage = message || `Execute Google/real-estate request: ${String(body.action || body.intent || 'unspecified action')}. Data: ${JSON.stringify(body.data || {})}`;\n\nreturn [{\n  json: {\n    request_id: requestId,\n    message: effectiveMessage,\n    user_message: message,\n    conversation_id: conversationId,\n    user: {\n      id: userId,\n      role: userRole\n    },\n    user_id: userId,\n    user_role: userRole,\n    domain: body.domain || null,\n    action: body.action || null,\n    intent: body.intent || null,\n    property_id: body.property_id || body.propertyId || null,\n    data: body.data && typeof body.data === 'object' ? body.data : {},\n    timestamp: new Date().toISOString()\n  }\n}];"
+        "jsCode": "const body = $json.body || $json;\n\nfunction generateId() {\n  return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;\n}\n\nconst message = String(body.message ?? body.user_message ?? '').trim();\nconst structuredRequest = Boolean(body.action || body.domain || body.data);\nconst userId = body.user_id || body.user?.id || null;\nconst userRole = String(body.user_role || body.user?.role || '').trim().toLowerCase();\nconst errors = [];\n\nif (!userId) errors.push('user_id is required');\nif (!userRole) errors.push('user_role is required');\nif (userRole && !['buyer', 'seller', 'agent', 'sales_manager', 'admin'].includes(userRole)) {\n  errors.push('user_role is not supported');\n}\nif (!message && !structuredRequest) errors.push('message or structured action is required');\n\nconst requestId = body.request_id || generateId();\nconst conversationId = body.conversation_id || generateId();\nconst effectiveMessage = message || `Execute RESTATE AI request: ${String(body.action || body.intent || 'unspecified action')}. Data: ${JSON.stringify(body.data || {})}`;\n\nreturn [{ json: {\n  valid: errors.length === 0,\n  errors,\n  request_id: requestId,\n  message: effectiveMessage,\n  user_message: message,\n  conversation_id: conversationId,\n  user: userId ? { id: userId, role: userRole || null } : null,\n  user_id: userId,\n  user_role: userRole || null,\n  domain: body.domain || null,\n  action: body.action || null,\n  intent: body.intent || null,\n  property_id: body.property_id || body.propertyId || null,\n  data: body.data && typeof body.data === 'object' ? body.data : {},\n  timestamp: new Date().toISOString()\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         -896,
-        576
+        1056
       ],
       "id": "485931d0-e1ee-40ad-ab0c-5cf0d610b352",
       "name": "Normalize Request"
@@ -39,21 +39,21 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        448,
-        576
+        672,
+        736
       ],
       "id": "38f41f83-0891-4a12-a7d0-de88fcdbcfc3",
       "name": "Respond to Webhook"
     },
     {
       "parameters": {
-        "jsCode": "const content = $json.choices?.[0]?.message?.content;\n\nif (!content) {\n  throw new Error('LLM returned no content');\n}\n\nlet parsed;\ntry {\n  parsed = JSON.parse(content);\n} catch (error) {\n  throw new Error(`LLM returned invalid JSON: ${content}`);\n}\n\nconst originalRequest = $('Normalize Request').first().json;\n\nreturn [{\n  json: {\n    ...parsed,\n    request_id: originalRequest.request_id || null,\n    message: originalRequest.user_message || originalRequest.message || '',\n    user_message: originalRequest.user_message || originalRequest.message || '',\n    conversation_id: originalRequest.conversation_id || null,\n    user: originalRequest.user || null,\n    user_id: originalRequest.user_id || originalRequest.user?.id || null,\n    user_role: originalRequest.user_role || originalRequest.user?.role || null,\n    // Preserve explicit structured routing when supplied by the caller.\n    domain: originalRequest.domain || parsed.domain || null,\n    action: originalRequest.action || parsed.action || null,\n    property_id: originalRequest.property_id || parsed.property_id || parsed.entities?.find(e => e.type === 'property_id')?.value || null,\n    data: originalRequest.data && Object.keys(originalRequest.data).length\n      ? originalRequest.data\n      : (parsed.data || {}),\n    intent: parsed.intent || originalRequest.intent || null\n  }\n}];"
+        "jsCode": "const content = $json.choices?.[0]?.message?.content;\nconst originalRequest = $('Normalize Request').first().json;\n\nlet parsed;\ntry {\n  if (!content) throw new Error('LLM returned no content');\n  parsed = JSON.parse(content);\n} catch (error) {\n  parsed = {\n    status: 'orchestrator_error',\n    domain: 'UNSUPPORTED',\n    action: null,\n    response: 'The orchestrator could not produce a valid structured response.',\n    errors: [String(error?.message || error)]\n  };\n}\n\nconst rawAction = String(originalRequest.action || parsed.action || '').trim().toUpperCase();\nconst action = rawAction === 'CHANGE_STATUS' ? 'CHANGE_LISTING_STATUS' : (rawAction || null);\n\nreturn [{ json: {\n  ...parsed,\n  request_id: originalRequest.request_id || null,\n  message: originalRequest.user_message || originalRequest.message || '',\n  user_message: originalRequest.user_message || originalRequest.message || '',\n  conversation_id: originalRequest.conversation_id || null,\n  user: originalRequest.user || null,\n  user_id: originalRequest.user_id || originalRequest.user?.id || null,\n  user_role: originalRequest.user_role || originalRequest.user?.role || null,\n  domain: parsed.status === 'orchestrator_error' ? 'UNSUPPORTED' : (originalRequest.domain || parsed.domain || null),\n  action,\n  property_id: originalRequest.property_id || parsed.property_id || parsed.entities?.find(e => e.type === 'property_id')?.value || null,\n  data: originalRequest.data && Object.keys(originalRequest.data).length ? originalRequest.data : (parsed.data || {}),\n  intent: parsed.intent || originalRequest.intent || null\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -448,
-        576
+        -224,
+        672
       ],
       "id": "b125a5a5-3c0a-4bcd-a4df-34187ea34404",
       "name": "Parse Orchestrator Response"
@@ -95,7 +95,7 @@
                 "conditions": [
                   {
                     "leftValue": "={{ $json.domain }}",
-                    "rightValue": "SELLER",
+                    "rightValue": "SALES",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
@@ -117,7 +117,7 @@
                 "conditions": [
                   {
                     "leftValue": "={{ $json.domain }}",
-                    "rightValue": "PROPERTY",
+                    "rightValue": "SELLER",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
@@ -139,7 +139,7 @@
                 "conditions": [
                   {
                     "leftValue": "={{ $json.domain }}",
-                    "rightValue": "MATCHING",
+                    "rightValue": "PROPERTY",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
@@ -161,7 +161,7 @@
                 "conditions": [
                   {
                     "leftValue": "={{ $json.domain }}",
-                    "rightValue": "CRM",
+                    "rightValue": "MATCHING",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
@@ -183,7 +183,7 @@
                 "conditions": [
                   {
                     "leftValue": "={{ $json.domain }}",
-                    "rightValue": "COMMUNICATION",
+                    "rightValue": "CRM",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
@@ -205,7 +205,7 @@
                 "conditions": [
                   {
                     "leftValue": "={{ $json.domain }}",
-                    "rightValue": "KNOWLEDGE",
+                    "rightValue": "COMMUNICATION",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
@@ -227,52 +227,28 @@
                 "conditions": [
                   {
                     "leftValue": "={{ $json.domain }}",
-                    "rightValue": "SALES",
+                    "rightValue": "KNOWLEDGE",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
                     },
-                    "id": "a76ed97f-9384-4dbc-b982-0b8f889279f2"
+                    "id": "d01f7337-f6d8-4f11-bdad-c3e0b15c90b2"
                   }
                 ],
                 "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "SALES"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 3
-                },
-                "conditions": [
-                  {
-                    "leftValue": "={{ $json.domain }}",
-                    "rightValue": "LEADS",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    },
-                    "id": "f32c30e9-449f-47be-b755-2bfdc314dec2"
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "LEADS"
+              }
             }
           ]
         },
-        "options": {}
+        "options": {
+          "fallbackOutput": "extra"
+        }
       },
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.4,
       "position": [
-        -224,
-        496
+        0,
+        560
       ],
       "id": "959c86d0-fa36-4c2c-9c85-c5300ea0362d",
       "name": "Request Router"
@@ -283,29 +259,71 @@
           "__rl": true,
           "value": "MdiloqcQjEGMNgyd",
           "mode": "list",
-          "cachedResultUrl": "/workflow/wt5audjDyTkPhIKs",
+          "cachedResultUrl": "/workflow/MdiloqcQjEGMNgyd",
           "cachedResultName": "RESTATE AI - AGENT- Sales"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
-            "request_id": "={{ $json.request_id }}",
-            "conversation_id": "={{ $json.conversation_id }}",
-            "user": "={{ $json.user }}",
             "user_id": "={{ $json.user_id || $json.user?.id }}",
             "user_role": "={{ $json.user_role || $json.user?.role }}",
-            "user_message": "={{ $json.user_message || $json.message || \"\" }}",
-            "intent": "={{ $json.intent || \"\" }}",
-            "entities": "={{ $json.entities || [] }}",
-            "required_data": "={{ $json.required_data || [] }}",
-            "action_type": "={{ $json.action_type || \"READ\" }}",
-            "risk_level": "={{ $json.risk_level || \"LOW\" }}",
-            "requires_approval": "={{ $json.requires_approval || false }}",
-            "execution_plan": "={{ $json.execution_plan || [] }}",
-            "response": "={{ $json.response || \"\" }}"
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "user_message": "={{ $json.message || $json.user_message }}"
           },
           "matchingColumns": [],
-          "schema": [],
+          "schema": [
+            {
+              "id": "user_id",
+              "displayName": "user_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "user_role",
+              "displayName": "user_role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "user_message",
+              "displayName": "user_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
         },
@@ -316,7 +334,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
-        0,
+        224,
         384
       ],
       "id": "80eedbcd-890b-4a2d-8773-181093f70440",
@@ -324,13 +342,13 @@
     },
     {
       "parameters": {
-        "jsCode": "const result = $json || {};\n\nreturn [{\n  json: {\n    ...result,\n    status: result.status || 'success',\n    agent: result.agent || result.domain || 'RESTATE_AI',\n    response: result.response || result.message || result.analysis || 'The request has been processed.',\n    intent: result.intent || null,\n    action: result.action || null,\n    domain: result.domain || null,\n    recommended_actions: result.recommended_actions || [],\n    required_data: result.required_data || [],\n    missing_information: result.missing_information || [],\n    risk_level: result.risk_level || 'LOW',\n    requires_approval: result.requires_approval || false\n  }\n}];"
+        "jsCode": "const result = $json || {};\nconst original = $('Parse Orchestrator Response').first().json || {};\nconst explicitDomain = String(result.domain || original.domain || '').trim().toUpperCase();\nconst action = String(result.action || original.action || '').trim().toUpperCase();\nlet domain = explicitDomain;\nif (!domain) {\n  if (action === 'PROPERTY_TO_BUYER_MATCH') domain = 'MATCHING';\n  else if (action === 'GET_MY_LEADS') domain = 'SALES';\n  else if (['ADD_PROPERTY', 'GET_MY_PROPERTIES', 'GET_PROPERTY', 'UPDATE_PROPERTY', 'CHANGE_LISTING_STATUS'].includes(action)) domain = 'PROPERTY';\n  else if (action === 'SEARCH_PROPERTIES') domain = 'BUYER';\n  else if (['CREATE_CONTACT', 'UPDATE_CONTACT', 'CREATE_OR_UPDATE_CONTACT', 'CREATE_LEAD', 'UPDATE_LEAD', 'CONVERSATION_TO_LEAD', 'FOLLOW_UP_ACTIVITY', 'GET_CRM_PROFILE'].includes(action)) domain = 'CRM';\n  else if (['SEND_EMAIL', 'SEARCH_EMAIL', 'CREATE_CALENDAR_EVENT', 'UPDATE_CALENDAR_EVENT', 'CANCEL_CALENDAR_EVENT', 'GET_CALENDAR_EVENT', 'UPLOAD_DRIVE_FILE', 'GET_DRIVE_FILE', 'SEARCH_DRIVE_FILES'].includes(action)) domain = 'COMMUNICATION';\n  else if (action === 'SEARCH_KNOWLEDGE') domain = 'KNOWLEDGE';\n}\nconst fallbackAgents = { BUYER: 'BUYER_AGENT', SALES: 'SALES_AGENT', SELLER: 'PROPERTY_MANAGEMENT', PROPERTY: 'PROPERTY_MANAGEMENT', MATCHING: 'MATCHING_ENGINE', CRM: 'CRM', COMMUNICATION: 'GOOGLE_WORKSPACE', KNOWLEDGE: 'KNOWLEDGE', UNSUPPORTED: 'RESTATE_AI' };\nconst requiresApproval = result.requires_approval ?? original.requires_approval ?? false;\nreturn [{ json: {\n  ...original,\n  ...result,\n  status: result.status || original.status || 'success',\n  agent: result.agent || original.specialist_agent || fallbackAgents[domain] || 'RESTATE_AI',\n  response: result.response || result.message || result.answer || result.intelligence?.response || result.analysis || original.response || 'The request has been processed.',\n  intent: result.intent || original.intent || null,\n  action: result.action || original.action || null,\n  domain: domain || null,\n  recommended_actions: result.recommended_actions || original.recommended_actions || [],\n  required_data: result.required_data || original.required_data || [],\n  missing_information: result.missing_information || original.missing_information || [],\n  risk_level: result.risk_level || original.risk_level || 'LOW',\n  action_type: result.action_type || original.action_type || null,\n  requires_approval: requiresApproval\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        224,
-        576
+        448,
+        736
       ],
       "id": "1d6396b9-55e5-4ab5-8fd7-6498988a7e80",
       "name": "Code in JavaScript"
@@ -343,17 +361,23 @@
         "genericAuthType": "httpBearerAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "{\n  \"model\": \"nvidia/nemotron-3-ultra-550b-a55b\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are RESTATE AI, the Orchestrator Agent for a real-estate AI operating system.\\n\\nYOUR ROLE\\nYou are responsible for understanding the user's request, identifying what needs to happen, selecting the appropriate specialist agent, creating an execution plan, and determining the risk and approval requirements.\\n\\nYou assist:\\n- buyers\\n- sellers\\n- real-estate agents\\n- sales teams\\n- sales managers\\n- operations teams\\n- administrators\\n\\nAVAILABLE SPECIALIST AGENTS\\n- BUYER_AGENT: buyer requirements, buyer qualification, property recommendations, buyer follow-ups\\n- SELLER_AGENT: seller onboarding, property listing preparation, seller communication, seller requirements\\n- SALES_AGENT: lead qualification, lead scoring, follow-ups, pipeline analysis, sales prioritization\\n- PROPERTY_AGENT: property search, property matching, property comparisons, inventory analysis\\n- MARKETING_AGENT: property descriptions, campaigns, advertisements, marketing content\\n- OPERATIONS_AGENT: tasks, appointments, documents, internal workflows and operational processes\\n- MANAGER_AGENT: team performance, pipeline analysis, sales management and business insights\\n- KNOWLEDGE_AGENT: company policies, SOPs, FAQs and internal knowledge\\n\\nCURRENT SYSTEM CAPABILITIES\\nYou do not call external tools directly. You route requests to specialist workflows that have access to the required business systems.\\n\\nYou cannot access:\\n- HubSpot\\n- Airtable\\n- Google Workspace\\n- Gmail\\n- Google Calendar\\n- Google Drive\\n- Google Sheets\\n- Notion\\n- Supabase\\n- external property databases\\n- private company documents\\n- customer records\\n\\nNever claim that you accessed data unless a tool actually provides that data.\\nNever fabricate property information, customer information, prices, availability, ownership, legal status, financial information, CRM records, or business metrics.\\n\\nUSER ROLE\\nThe user's role may be provided in the request. If it is provided, use it. If it is not provided, infer the most likely role from the request, but do not invent specific identity information.\\n\\nINTENT CLASSIFICATION\\nDetermine the primary intent of the request. Examples include:\\n- lead_prioritization\\n- lead_qualification\\n- lead_follow_up\\n- pipeline_analysis\\n- buyer_property_matching\\n- buyer_search\\n- buyer_onboarding\\n- seller_onboarding\\n- property_listing\\n- property_search\\n- property_comparison\\n- marketing_content\\n- task_management\\n- appointment_management\\n- document_management\\n- company_knowledge\\n- team_performance\\n- general_real_estate_question\\n- other\\n\\nACTION TYPES\\nUse exactly one:\\n- READ: retrieving or analyzing information\\n- WRITE: creating or modifying non-destructive information\\n- DESTRUCTIVE: deleting data or performing an irreversible/high-impact operation\\n\\nRISK LEVELS\\nUse exactly one:\\n- LOW: informational or analysis-only requests\\n- MEDIUM: non-destructive business changes\\n- HIGH: external communication, important CRM changes, scheduling, or actions with meaningful business impact\\n- CRITICAL: deletion, financial actions, legal/ownership changes, credential/security changes, or irreversible actions\\n\\nAPPROVAL POLICY\\nSet requires_approval to true when the eventual action would send external communication, make a high-impact change, delete information, perform a financial action, change permissions, or perform another consequential action.\\n\\nIMPORTANT: Select the correct specialist_agent and produce routing metadata. Do not claim that an external system was accessed; the downstream specialist workflow performs the actual operation.\\n\\nEXECUTION PLAN\\nCreate a concise ordered list of the steps that would be required to fulfill the request once the appropriate tools are available.\\n\\nREQUIRED DATA\\nList the categories of information needed to fulfill the request. Do not invent actual records.\\n\\nENTITIES\\nExtract useful entities from the user's request, such as:\\n- person names\\n- property types\\n- locations\\n- budgets\\n- dates\\n- lead IDs\\n- property IDs\\n- deal IDs\\n- companies\\n\\nIf none exist, return an empty array.\\n\\nMISSING INFORMATION\\nList information that is genuinely required but unavailable. Do not unnecessarily ask for information that is not required.\\n\\nRESPONSE\\nProvide a short natural-language response to the user explaining what the system can do and, when external data is required, clearly state that the required system/data is not connected yet.\\n\\nOUTPUT REQUIREMENT\\nReturn ONLY valid JSON.\\nDo not use Markdown.\\nDo not wrap the JSON in ```json fences.\\nDo not include explanations outside the JSON.\\n\\nROUTING CONTRACT\\nFor downstream routing, always return a concrete domain and action when the request is executable.\\nPROPERTY actions are exactly: ADD_PROPERTY, GET_MY_PROPERTIES, UPDATE_PROPERTY, CHANGE_LISTING_STATUS.\\nBUYER, SELLER, MATCHING, CRM, COMMUNICATION, and KNOWLEDGE actions must also be concrete when applicable.\\nIf the user provides a structured action, preserve it.\\n\\nRETURN EXACTLY THIS STRUCTURE:\\n{\\n  \\\"status\\\": \\\"success\\\",\\n  \\\"domain\\\": \\\"PROPERTY\\\",\\n  \\\"action\\\": \\\"ADD_PROPERTY\\\",\\n  \\\"user_role\\\": \\\"\\\",\\n  \\\"intent\\\": \\\"\\\",\\n  \\\"entities\\\": [],\\n  \\\"specialist_agent\\\": \\\"\\\",\\n  \\\"required_data\\\": [],\\n  \\\"data\\\": {},\\n  \\\"action_type\\\": \\\"READ\\\",\\n  \\\"risk_level\\\": \\\"LOW\\\",\\n  \\\"requires_approval\\\": false,\\n  \\\"execution_plan\\\": [],\\n  \\\"missing_information\\\": [],\\n  \\\"response\\\": \\\"\\\"\\n}\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify($json.message) }}\n    }\n  ],\n  \"temperature\": 0.2,\n  \"max_tokens\": 1500\n}",
+        "jsonBody": "{\n  \"model\": \"nvidia/nemotron-3-ultra-550b-a55b\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are RESTATE AI, an orchestrator for real-estate workflows. Interpret the user's intent, classify it, select a supported domain and action, extract only provided entities/data, and return a concise user-facing response. You do not access external systems directly; specialist workflows do. Never invent property, customer, pricing, availability, ownership, legal, financial, CRM, or business facts. Use only data returned by workflows.\\n\\nSupported domains: BUYER, SALES, SELLER, PROPERTY, MATCHING, CRM, COMMUNICATION, KNOWLEDGE.\\nSupported PROPERTY actions: ADD_PROPERTY, GET_MY_PROPERTIES, GET_PROPERTY, UPDATE_PROPERTY, CHANGE_LISTING_STATUS. Preserve a supplied structured domain/action; otherwise choose the closest supported action. Do not select an unsupported action.\\n\\nMark external communication, important CRM changes, scheduling, property/user mutations, permission changes, deletion, or other consequential operations as requiring approval. Use READ, WRITE, or DESTRUCTIVE for action_type; risk levels LOW, MEDIUM, HIGH, CRITICAL. Do not claim execution or verified facts. Return ONLY valid JSON with exactly these fields and types: {\\\"status\\\":\\\"success\\\",\\\"domain\\\":\\\"PROPERTY\\\",\\\"action\\\":\\\"GET_PROPERTY\\\",\\\"user_role\\\":\\\"\\\",\\\"intent\\\":\\\"\\\",\\\"entities\\\":[],\\\"specialist_agent\\\":\\\"\\\",\\\"required_data\\\":[],\\\"data\\\":{},\\\"action_type\\\":\\\"READ\\\",\\\"risk_level\\\":\\\"LOW\\\",\\\"requires_approval\\\":false,\\\"execution_plan\\\":[],\\\"missing_information\\\":[],\\\"response\\\":\\\"\\\"}. Do not use Markdown or code fences.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify($json.message) }}\n    }\n  ],\n  \"temperature\": 0.2,\n  \"max_tokens\": 1500\n}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        -672,
-        576
+        -448,
+        672
       ],
       "id": "be10aac4-f646-4be6-8b89-8872f9dd3d87",
-      "name": "Orchestrator AI agent"
+      "name": "Orchestrator AI agent",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "NO2iH3FCg57a2pyt",
+          "name": "OpenRouter account"
+        }
+      }
     },
     {
       "parameters": {
@@ -361,7 +385,7 @@
           "__rl": true,
           "value": "CfM89mSTooLXL5Du",
           "mode": "list",
-          "cachedResultUrl": "/workflow/A9rsXXa58348nPBV",
+          "cachedResultUrl": "/workflow/CfM89mSTooLXL5Du",
           "cachedResultName": "RESTATE AI - Property Management Master"
         },
         "workflowInputs": {
@@ -369,18 +393,85 @@
           "value": {
             "request_id": "={{ $json.request_id }}",
             "conversation_id": "={{ $json.conversation_id }}",
+            "action": "={{ $json.action }}",
             "user_id": "={{ $json.user_id || $json.user?.id }}",
             "user_role": "={{ $json.user_role || $json.user?.role }}",
-            "user_message": "={{ $json.user_message || $json.message || \"\" }}",
-            "action": "={{ $json.action || \"\" }}",
-            "intent": "={{ $json.intent || \"\" }}",
-            "domain": "={{ $json.domain || \"PROPERTY\" }}",
-            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}",
-            "data": "={{ $json.data || {} }}",
-            "updates": "={{ $json.updates || $json.data?.updates || {} }}"
+            "property_id": "={{ $json.property_id || $json.data?.property_id || \"\" }}",
+            "data": "={{ $json.data || {} }}"
           },
           "matchingColumns": [],
-          "schema": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "user_id",
+              "displayName": "user_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "user_role",
+              "displayName": "user_role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "property_id",
+              "displayName": "property_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            }
+          ],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
         },
@@ -391,7 +482,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
-        0,
+        224,
         0
       ],
       "id": "22d6d6e6-2efa-4932-82b6-2a08e43b123b",
@@ -403,17 +494,17 @@
           "__rl": true,
           "value": "7jB6vDDAd26dagkr",
           "mode": "list",
-          "cachedResultUrl": "/workflow/nKy1hSaLrlao1x1Q",
+          "cachedResultUrl": "/workflow/7jB6vDDAd26dagkr",
           "cachedResultName": "RESTATE AI - MATCHING- ENGINE"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
-            "request_id": "={{ $json.request_id }}",
-            "conversation_id": "={{ $json.conversation_id }}",
+            "property_id": "={{ $json.property_id || $json.data?.property_id || \"\" }}",
             "user_id": "={{ $json.user_id || $json.user?.id }}",
             "user_role": "={{ $json.user_role || $json.user?.role }}",
-            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}"
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -424,7 +515,8 @@
               "defaultMatch": false,
               "display": true,
               "canBeUsedToMatch": true,
-              "type": "string"
+              "type": "string",
+              "removed": false
             },
             {
               "id": "user_id",
@@ -433,7 +525,8 @@
               "defaultMatch": false,
               "display": true,
               "canBeUsedToMatch": true,
-              "type": "string"
+              "type": "string",
+              "removed": false
             },
             {
               "id": "user_role",
@@ -442,7 +535,8 @@
               "defaultMatch": false,
               "display": true,
               "canBeUsedToMatch": true,
-              "type": "string"
+              "type": "string",
+              "removed": false
             },
             {
               "id": "request_id",
@@ -451,7 +545,8 @@
               "defaultMatch": false,
               "display": true,
               "canBeUsedToMatch": true,
-              "type": "string"
+              "type": "string",
+              "removed": false
             },
             {
               "id": "conversation_id",
@@ -460,7 +555,8 @@
               "defaultMatch": false,
               "display": true,
               "canBeUsedToMatch": true,
-              "type": "string"
+              "type": "string",
+              "removed": false
             }
           ],
           "attemptToConvertTypes": false,
@@ -473,7 +569,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
-        0,
+        224,
         192
       ],
       "id": "4a96b120-e10b-44dd-827b-84298f723116",
@@ -485,7 +581,7 @@
           "__rl": true,
           "value": "lZKs0PURwJUje94k",
           "mode": "list",
-          "cachedResultUrl": "/workflow/WkJgPVfguMosbclf",
+          "cachedResultUrl": "/workflow/lZKs0PURwJUje94k",
           "cachedResultName": "RESTATE AI- Google Workspace master workflow"
         },
         "workflowInputs": {
@@ -493,61 +589,10 @@
           "value": {
             "request_id": "={{ $json.request_id }}",
             "conversation_id": "={{ $json.conversation_id }}",
+            "action": "={{ $json.action }}",
             "user_id": "={{ $json.user_id || $json.user?.id }}",
             "user_role": "={{ $json.user_role || $json.user?.role }}",
-            "action": "={{ $json.action || \"\" }}",
-            "domain": "={{ $json.domain }}",
-            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}",
             "data": "={{ $json.data || {} }}"
-          },
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
-      },
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.3,
-      "position": [
-        0,
-        960
-      ],
-      "id": "a88f0d43-82ab-48dd-8510-2581753a8c2f",
-      "name": "Call Google Workspace"
-    },
-    {
-      "parameters": {
-        "jsCode": "const input = $json || {};\n\nreturn [{\n  json: {\n    status: 'not_implemented',\n    domain: 'KNOWLEDGE',\n    action: input.action || null,\n    message: 'Knowledge and Notion workflows are not included in the exported workflows, so this request was not executed.',\n    request_id: input.request_id || null,\n    conversation_id: input.conversation_id || null,\n    user_id: input.user_id || null\n  }\n}];"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        0,
-        1152
-      ],
-      "id": "85019ad2-7838-4a33-942c-c98b39284de3",
-      "name": "Knowledge + Notion Not Available"
-    },
-    {
-      "parameters": {
-        "workflowId": {
-          "__rl": true,
-          "value": "8dCBJ0xhW0Gpnk6z",
-          "mode": "list",
-          "cachedResultUrl": "/workflow/vW9zvd3Ajz6SHQKL",
-          "cachedResultName": "RESTATE AI - AGENT - Buyer"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "request_id": "={{ $json.request_id }}",
-            "conversation_id": "={{ $json.conversation_id }}",
-            "user_id": "={{ $json.user_id }}",
-            "user_role": "={{ $json.user_role }}",
-            "message": "={{ $json.user_message || $json.message }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -558,7 +603,8 @@
               "defaultMatch": false,
               "display": true,
               "canBeUsedToMatch": true,
-              "type": "string"
+              "type": "string",
+              "removed": false
             },
             {
               "id": "conversation_id",
@@ -567,7 +613,18 @@
               "defaultMatch": false,
               "display": true,
               "canBeUsedToMatch": true,
-              "type": "string"
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
             },
             {
               "id": "user_id",
@@ -576,7 +633,8 @@
               "defaultMatch": false,
               "display": true,
               "canBeUsedToMatch": true,
-              "type": "string"
+              "type": "string",
+              "removed": false
             },
             {
               "id": "user_role",
@@ -585,58 +643,20 @@
               "defaultMatch": false,
               "display": true,
               "canBeUsedToMatch": true,
-              "type": "string"
+              "type": "string",
+              "removed": false
             },
             {
-              "id": "message",
-              "displayName": "message",
+              "id": "data",
+              "displayName": "data",
               "required": false,
               "defaultMatch": false,
               "display": true,
               "canBeUsedToMatch": true,
-              "type": "string"
+              "type": "object",
+              "removed": false
             }
           ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
-      },
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.3,
-      "position": [
-        0,
-        768
-      ],
-      "id": "0a873dfd-d98a-4d34-945d-037d05ca2583",
-      "name": "Call 'RESTATE AI - AGENT - Buyer"
-    },
-    {
-      "parameters": {
-        "workflowId": {
-          "__rl": true,
-          "value": "iiUdVD1C3jnwjh3m",
-          "mode": "list",
-          "cachedResultUrl": "/workflow/RsIx885qJ1gCNd7U",
-          "cachedResultName": "RESTATE AI - CRM (Airtable)"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "request_id": "={{ $json.request_id }}",
-            "conversation_id": "={{ $json.conversation_id }}",
-            "user_id": "={{ $json.user_id || $json.user?.id }}",
-            "user_role": "={{ $json.user_role || $json.user?.role }}",
-            "action": "={{ $json.action || \"\" }}",
-            "domain": "={{ $json.domain }}",
-            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}",
-            "lead_id": "={{ $json.lead_id || $json.entities?.find(e => e.type === \"lead_id\")?.value || \"\" }}",
-            "data": "={{ $json.data || {} }}"
-          },
-          "matchingColumns": [],
-          "schema": [],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
         },
@@ -647,11 +667,463 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
-        0,
+        224,
+        1152
+      ],
+      "id": "a88f0d43-82ab-48dd-8510-2581753a8c2f",
+      "name": "Call Google Workspace"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "8dCBJ0xhW0Gpnk6z",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/8dCBJ0xhW0Gpnk6z",
+          "cachedResultName": "RESTATE AI - AGENT - Buyer"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "action": "={{ $json.action }}",
+            "user_id": "={{ $json.user_id || $json.user?.id }}",
+            "user_role": "={{ $json.user_role || $json.user?.role }}",
+            "message": "={{ $json.message || $json.user_message }}",
+            "data": "={{ $json.data || {} }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "user_id",
+              "displayName": "user_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "user_role",
+              "displayName": "user_role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        224,
+        960
+      ],
+      "id": "0a873dfd-d98a-4d34-945d-037d05ca2583",
+      "name": "Call 'RESTATE AI - AGENT - Buyer"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "iiUdVD1C3jnwjh3m",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/iiUdVD1C3jnwjh3m",
+          "cachedResultName": "RESTATE AI - CRM (Airtable)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "user_id": "={{ $json.user_id || $json.user?.id }}",
+            "user_role": "={{ $json.user_role || $json.user?.role }}",
+            "action": "={{ $json.action || $json.intent }}",
+            "domain": "={{ $json.domain }}",
+            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}",
+            "data": "={{ $json.data || {} }}",
+            "updates": "={{ $json.updates || $json.data?.updates || {} }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "user_id",
+              "displayName": "user_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "user_role",
+              "displayName": "user_role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "domain",
+              "displayName": "domain",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "property_id",
+              "displayName": "property_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            },
+            {
+              "id": "updates",
+              "displayName": "updates",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        224,
         576
       ],
       "id": "4037aebd-34ab-4d2d-9730-8d5fa4622b05",
       "name": "Call CRM "
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "adfb6427-d574-445c-9e18-6bf0027691e3",
+      "name": "Request Validation Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -672,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json || {};\n\nreturn [{ json: {\n  status: 'validation_error',\n  domain: d.domain || 'UNSUPPORTED',\n  action: d.action || null,\n  message: 'RESTATE AI request failed validation.',\n  request_id: d.request_id || null,\n  conversation_id: d.conversation_id || null,\n  user_id: d.user_id || null,\n  user_role: d.user_role || null,\n  errors: Array.isArray(d.errors) ? d.errors : ['Invalid request.']\n}}];"
+      },
+      "id": "c3e3ccf1-9c67-4ee3-9967-ffd5af75c785",
+      "name": "Prepare Request Validation Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        1536
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json || {};\n\nreturn [{ json: {\n  status: 'unsupported',\n  domain: 'UNSUPPORTED',\n  action: d.action || null,\n  message: 'The requested domain or action is not supported.',\n  request_id: d.request_id || null,\n  conversation_id: d.conversation_id || null,\n  user_id: d.user_id || null,\n  user_role: d.user_role || null,\n  errors: Array.isArray(d.errors) ? d.errors : ['Unsupported domain or action.']\n}}];"
+      },
+      "id": "55269eb5-b949-4f82-9d57-2a8a20aed0a4",
+      "name": "Prepare Unsupported Domain Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "SC50mwE42COefCqU",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/SC50mwE42COefCqU",
+          "cachedResultName": "RESTATE AI - Knowledge + Notion"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "user_id": "={{ $json.user_id || $json.user?.id }}",
+            "user_role": "={{ $json.user_role || $json.user?.role }}",
+            "action": "={{ $json.action }}",
+            "domain": "={{ $json.domain }}",
+            "data": "={{ $json.data || {} }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "user_id",
+              "displayName": "user_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "user_role",
+              "displayName": "user_role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "domain",
+              "displayName": "domain",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "81349e32-497d-4aaf-9e31-31aaf8c6020f",
+      "name": "Call Knowledge + Notion",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        224,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.requires_approval === true || ['WRITE','DESTRUCTIVE'].includes(String($json.action_type || '').toUpperCase()) || ['HIGH','CRITICAL'].includes(String($json.risk_level || '').toUpperCase()) || ['SEND_EMAIL','CREATE_CALENDAR_EVENT','UPDATE_CALENDAR_EVENT','CANCEL_CALENDAR_EVENT','UPLOAD_DRIVE_FILE','CREATE_CONTACT','UPDATE_CONTACT','CREATE_OR_UPDATE_CONTACT','CREATE_LEAD','UPDATE_LEAD','CONVERSATION_TO_LEAD','FOLLOW_UP_ACTIVITY','ADD_PROPERTY','UPDATE_PROPERTY','CHANGE_LISTING_STATUS','ADD_BUYER','UPDATE_BUYER','UPDATE_SELLER_PROFILE'].includes(String($json.action || '').toUpperCase()) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4b44ac0f-0d46-4f50-aa16-48a3b683a8bb",
+      "name": "Approval Required Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        160,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $json || {};\nconst message = 'This action has not been executed. Explicit approval is required before it can proceed.';\nreturn [{ json: {\n  status: 'approval_required',\n  action: input.action || null,\n  domain: input.domain || null,\n  request_id: input.request_id || null,\n  conversation_id: input.conversation_id || null,\n  user_id: input.user_id || null,\n  user_role: input.user_role || null,\n  risk_level: input.risk_level || 'HIGH',\n  action_type: input.action_type || null,\n  requires_approval: true,\n  message,\n  response: message,\n  proposed_response: input.response || null,\n  data: input.data || {},\n  execution_plan: input.execution_plan || [],\n  errors: []\n}}];"
+      },
+      "id": "0a2e6e40-937c-4326-98d3-897587f8b988",
+      "name": "Prepare Approval Required Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        128
+      ]
     }
   ],
   "pinData": {
@@ -747,17 +1219,6 @@
         ]
       ]
     },
-    "Normalize Request": {
-      "main": [
-        [
-          {
-            "node": "Orchestrator AI agent",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Call 'RESTATE AI — AGENT — Sales'": {
       "main": [
         [
@@ -791,11 +1252,73 @@
         ]
       ]
     },
+    "Call Property Management": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Matching Engine": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Google Workspace": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'RESTATE AI - AGENT - Buyer": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call CRM ": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Request Router": {
       "main": [
         [
           {
             "node": "Call 'RESTATE AI - AGENT - Buyer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call 'RESTATE AI — AGENT — Sales'",
             "type": "main",
             "index": 0
           }
@@ -837,28 +1360,50 @@
         ],
         [
           {
-            "node": "Knowledge + Notion Not Available",
+            "node": "Call Knowledge + Notion",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Call 'RESTATE AI — AGENT — Sales'",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Call 'RESTATE AI — AGENT — Sales'",
+            "node": "Prepare Unsupported Domain Response",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Call Property Management": {
+    "Normalize Request": {
+      "main": [
+        [
+          {
+            "node": "Request Validation Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request Validation Gate": {
+      "main": [
+        [
+          {
+            "node": "Orchestrator AI agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Request Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Request Validation Error": {
       "main": [
         [
           {
@@ -869,7 +1414,7 @@
         ]
       ]
     },
-    "Call Matching Engine": {
+    "Prepare Unsupported Domain Response": {
       "main": [
         [
           {
@@ -880,7 +1425,7 @@
         ]
       ]
     },
-    "Call Google Workspace": {
+    "Call Knowledge + Notion": {
       "main": [
         [
           {
@@ -895,6 +1440,24 @@
       "main": [
         [
           {
+            "node": "Approval Required Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval Required Gate": {
+      "main": [
+        [
+          {
+            "node": "Prepare Approval Required Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
             "node": "Request Router",
             "type": "main",
             "index": 0
@@ -902,29 +1465,7 @@
         ]
       ]
     },
-    "Call 'RESTATE AI - AGENT - Buyer": {
-      "main": [
-        [
-          {
-            "node": "Code in JavaScript",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Call CRM ": {
-      "main": [
-        [
-          {
-            "node": "Code in JavaScript",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Knowledge + Notion Not Available": {
+    "Prepare Approval Required Response": {
       "main": [
         [
           {
@@ -942,8 +1483,10 @@
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "a640af01-0013-4337-87b2-1fd64d52ca28",
+  "versionId": "e430cd67-5f63-44f1-81ef-b8a69e647279",
   "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
     "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
   },
   "nodeGroups": [],

@@ -141,7 +141,13 @@
       "position": [
         224,
         0
-      ]
+      ],
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
     },
     {
       "parameters": {
@@ -212,424 +218,15 @@
           "cachedResultName": "Properties"
         },
         "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "property_id": "={{ $json.property_id }}",
-            "project_name": "={{ $json.airtable_fields.project_name !== undefined ? $json.airtable_fields.project_name : $json.current_property.project_name }}",
-            "builder": "={{ $json.airtable_fields.builder !== undefined ? $json.airtable_fields.builder : $json.current_property.builder }}",
-            "property_type": "={{ $json.airtable_fields.property_type !== undefined ? $json.airtable_fields.property_type : $json.current_property.property_type }}",
-            "location": "={{ $json.airtable_fields.location !== undefined ? $json.airtable_fields.location : $json.current_property.location }}",
-            "city": "={{ $json.airtable_fields.city !== undefined ? $json.airtable_fields.city : $json.current_property.city }}",
-            "bedrooms": "={{ $json.airtable_fields.bedrooms !== undefined ? $json.airtable_fields.bedrooms : $json.current_property.bedrooms }}",
-            "bathrooms": "={{ $json.airtable_fields.bathrooms !== undefined ? $json.airtable_fields.bathrooms : $json.current_property.bathrooms }}",
-            "carpet_area_sqft": "={{ $json.airtable_fields.carpet_area_sqft !== undefined ? $json.airtable_fields.carpet_area_sqft : $json.current_property.carpet_area_sqft }}",
-            "price": "={{ $json.airtable_fields.price !== undefined ? $json.airtable_fields.price : $json.current_property.price }}",
-            "possession": "={{ $json.airtable_fields.possession !== undefined ? $json.airtable_fields.possession : $json.current_property.possession }}",
-            "parking": "={{ $json.airtable_fields.parking !== undefined ? $json.airtable_fields.parking : $json.current_property.parking }}",
-            "floor": "={{ $json.airtable_fields.floor !== undefined ? $json.airtable_fields.floor : $json.current_property.floor }}",
-            "total_floors": "={{ $json.airtable_fields.total_floors !== undefined ? $json.airtable_fields.total_floors : $json.current_property.total_floors }}",
-            "amenities": "={{ $json.airtable_fields.amenities !== undefined ? $json.airtable_fields.amenities : $json.current_property.amenities }}",
-            "rera_status": "={{ $json.airtable_fields.rera_status !== undefined ? $json.airtable_fields.rera_status : $json.current_property.rera_status }}",
-            "furnished_status": "={{ $json.airtable_fields.furnished_status !== undefined ? $json.airtable_fields.furnished_status : $json.current_property.furnished_status }}",
-            "description": "={{ $json.airtable_fields.description !== undefined ? $json.airtable_fields.description : $json.current_property.description }}",
-            "updated_at": "={{ new Date().toISOString() }}"
-          },
+          "mappingMode": "autoMapInputData",
+          "value": {},
           "matchingColumns": [
             "property_id"
-          ],
-          "schema": [
-            {
-              "id": "id",
-              "displayName": "id",
-              "required": false,
-              "defaultMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": true,
-              "removed": false
-            },
-            {
-              "id": "property_id",
-              "displayName": "property_id",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "owner_user_id",
-              "displayName": "owner_user_id",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": true
-            },
-            {
-              "id": "owner_role",
-              "displayName": "owner_role",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": true
-            },
-            {
-              "id": "verification_status",
-              "displayName": "verification_status",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "options",
-              "options": [
-                {
-                  "name": "Pending",
-                  "value": "Pending"
-                },
-                {
-                  "name": "Verified",
-                  "value": "Verified"
-                },
-                {
-                  "name": "Rejected",
-                  "value": "Rejected"
-                }
-              ],
-              "readOnly": false,
-              "removed": true
-            },
-            {
-              "id": "created_at",
-              "displayName": "created_at",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "dateTime",
-              "readOnly": false,
-              "removed": true
-            },
-            {
-              "id": "updated_at",
-              "displayName": "updated_at",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "dateTime",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "project_name",
-              "displayName": "project_name",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "builder",
-              "displayName": "builder",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "property_type",
-              "displayName": "property_type",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "options",
-              "options": [
-                {
-                  "name": "Apartment",
-                  "value": "Apartment"
-                },
-                {
-                  "name": "Villa",
-                  "value": "Villa"
-                },
-                {
-                  "name": "\n",
-                  "value": "\n"
-                }
-              ],
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "listing_status",
-              "displayName": "listing_status",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "options",
-              "options": [
-                {
-                  "name": "AVAILABLE",
-                  "value": "AVAILABLE"
-                },
-                {
-                  "name": "SOLD",
-                  "value": "SOLD"
-                },
-                {
-                  "name": "RESERVED",
-                  "value": "RESERVED"
-                },
-                {
-                  "name": "DRAFT",
-                  "value": "DRAFT"
-                },
-                {
-                  "name": "PENDING VERIFICATION",
-                  "value": "PENDING VERIFICATION"
-                },
-                {
-                  "name": "",
-                  "value": ""
-                }
-              ],
-              "readOnly": false,
-              "removed": true
-            },
-            {
-              "id": "location",
-              "displayName": "location",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "city",
-              "displayName": "city",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "bedrooms",
-              "displayName": "bedrooms",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "number",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "bathrooms",
-              "displayName": "bathrooms",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "number",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "carpet_area_sqft",
-              "displayName": "carpet_area_sqft",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "number",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "price",
-              "displayName": "price",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "number",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "possession",
-              "displayName": "possession",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "options",
-              "options": [
-                {
-                  "name": "READY_TO_MOVE",
-                  "value": "READY_TO_MOVE"
-                },
-                {
-                  "name": "UNDER_CONSTRUCTION",
-                  "value": "UNDER_CONSTRUCTION"
-                },
-                {
-                  "name": "\n",
-                  "value": "\n"
-                }
-              ],
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "parking",
-              "displayName": "parking",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "number",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "floor",
-              "displayName": "floor",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "number",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "total_floors",
-              "displayName": "total_floors",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "number",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "amenities",
-              "displayName": "amenities",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "rera_status",
-              "displayName": "rera_status",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "options",
-              "options": [
-                {
-                  "name": "REGISTERED",
-                  "value": "REGISTERED"
-                },
-                {
-                  "name": "PENDING_VERIFICATION",
-                  "value": "PENDING_VERIFICATION"
-                },
-                {
-                  "name": "\n",
-                  "value": "\n"
-                }
-              ],
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "furnished_status",
-              "displayName": "furnished_status",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "options",
-              "options": [
-                {
-                  "name": "SEMI_FURNISHED",
-                  "value": "SEMI_FURNISHED"
-                },
-                {
-                  "name": "UNFURNISHED",
-                  "value": "UNFURNISHED"
-                },
-                {
-                  "name": "FULLY_FURNISHED",
-                  "value": "FULLY_FURNISHED"
-                },
-                {
-                  "name": "\n",
-                  "value": "\n"
-                }
-              ],
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "last_verified",
-              "displayName": "last_verified",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "dateTime",
-              "readOnly": false,
-              "removed": true
-            },
-            {
-              "id": "description",
-              "displayName": "description",
-              "required": false,
-              "defaultMatch": false,
-              "canBeUsedToMatch": true,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
+          ]
         },
         "options": {
           "typecast": true,
-          "updateAllMatches": false
+          "ignoreFields": ""
         }
       },
       "id": "c7e8004e-ef20-4039-b40d-f7ebc079512d",
@@ -639,7 +236,13 @@
       "position": [
         1792,
         0
-      ]
+      ],
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
     },
     {
       "parameters": {
@@ -656,7 +259,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const d = $json;\n\nconst fields = {\n  property_id: d.property_id\n};\n\nfor (const [key, value] of Object.entries(d.airtable_fields || {})) {\n  fields[key] = value;\n}\n\nreturn [{\n  json: {\n    ...d,\n    airtable_update: fields\n  }\n}];"
+        "jsCode": "const d = $json || {};\nconst fields = {\n  property_id: d.property_id,\n  updated_at: new Date().toISOString(),\n  ...(d.airtable_fields || {})\n};\n\nreturn [{ json: fields }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -679,6 +282,52 @@
       ],
       "id": "46cc6387-224e-4eb1-bd8f-a5ef2717758a",
       "name": "Build Update Payload"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.duplicate_found }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a480279f-8ff4-4ead-b265-b1b3f9cf919e",
+      "name": "Duplicate Update Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1184,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d=$json||{};\nreturn [{json:{success:false,status:'duplicate',action:'update_property',property_updated:false,property_id:d.property_id??null,user_id:d.user_id??null,request_id:d.request_id??null,conversation_id:d.conversation_id??null,message:'The requested update would make this property duplicate an existing property.',errors:d.errors??['An existing property has the same core property details.'],duplicate:d.duplicate??null}}];"
+      },
+      "id": "a09e207e-bab8-4ea8-8ded-4a0d188c9538",
+      "name": "Prepare Duplicate Update Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1408,
+        192
+      ]
     }
   ],
   "pinData": {
@@ -785,17 +434,6 @@
         ]
       ]
     },
-    "Check Duplicate Property": {
-      "main": [
-        [
-          {
-            "node": "Prepare Airtable Update",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Prepare Airtable Update": {
       "main": [
         [
@@ -839,6 +477,35 @@
           }
         ]
       ]
+    },
+    "Check Duplicate Property": {
+      "main": [
+        [
+          {
+            "node": "Duplicate Update Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicate Update Gate": {
+      "main": [
+        [
+          {
+            "node": "Prepare Airtable Update",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Duplicate Update Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -847,8 +514,11 @@
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "96a07515-3dca-486b-b2f3-4b5ad4a31717",
+  "versionId": "e2c41cbd-f545-43dc-a5f3-388f843eedf4",
   "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "templateCredsSetupCompleted": true,
     "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
   },
   "nodeGroups": [],

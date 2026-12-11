@@ -16,7 +16,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $json;\n\n// Support both possible field names\nconst userMessage =\n  input.user_message ||\n  input.message ||\n  \"\";\n\nreturn [\n  {\n    json: {\n      agent: \"SALES_AGENT\",\n\n      request_id:\n        input.request_id || null,\n\n      conversation_id:\n        input.conversation_id || null,\n\n      user:\n        input.user || {\n          id: \"unknown\",\n          role: \"agent\"\n        },\n\n      // IMPORTANT\n      user_message: userMessage,\n\n      orchestrator_intent:\n        input.intent ||\n        input.orchestrator_intent ||\n        \"unknown\",\n\n      entities:\n        input.entities || [],\n\n      required_data:\n        input.required_data || [],\n\n      action_type:\n        input.action_type || \"READ\",\n\n      risk_level:\n        input.risk_level || \"LOW\",\n\n      requires_approval:\n        Boolean(input.requires_approval),\n\n      orchestrator_plan:\n        input.execution_plan ||\n        input.orchestrator_plan ||\n        [],\n\n      orchestrator_response:\n        input.response ||\n        input.orchestrator_response ||\n        \"\"\n    }\n  }\n];"
+        "jsCode": "const input = $json || {};\nconst userMessage = input.user_message || input.message || '';\nconst existingUser = input.user && typeof input.user === 'object' ? input.user : {};\nconst userId = input.user_id ?? existingUser.id ?? null;\nconst userRole = String(input.user_role ?? existingUser.role ?? '').trim().toLowerCase();\nconst errors = [];\n\nif (!userId) errors.push('user_id is required');\nif (!userRole) errors.push('user_role is required');\nif (userRole && !['agent', 'sales_manager', 'admin'].includes(userRole)) errors.push('user_role is not allowed for sales operations');\nif (!input.request_id) errors.push('request_id is required');\nif (!input.conversation_id) errors.push('conversation_id is required');\nif (!userMessage) errors.push('user_message is required');\n\nreturn [{ json: {\n  valid: errors.length === 0,\n  errors,\n  agent: 'SALES_AGENT',\n  request_id: input.request_id || null,\n  conversation_id: input.conversation_id || null,\n  user: userId ? { id: userId, role: userRole || null } : null,\n  user_id: userId,\n  user_role: userRole || null,\n  user_message: userMessage,\n  orchestrator_intent: input.intent || input.orchestrator_intent || 'unknown',\n  entities: input.entities || [],\n  required_data: input.required_data || [],\n  action_type: input.action_type || 'READ',\n  risk_level: input.risk_level || 'LOW',\n  requires_approval: Boolean(input.requires_approval),\n  orchestrator_plan: input.execution_plan || input.orchestrator_plan || [],\n  orchestrator_response: input.response || input.orchestrator_response || ''\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -26,28 +26,6 @@
       ],
       "id": "64c2dcf6-91fb-466c-bdf0-18d9b4e80b61",
       "name": "Sales Agent — Prepare Context"
-    },
-    {
-      "parameters": {
-        "promptType": "define",
-        "text": "={{ $json.user_message }}",
-        "messages": {
-          "messageValues": [
-            {
-              "message": "You are the decision layer of SALES_AGENT inside RESTATE AI.  Your job is to determine whether the user's sales request requires CRM data.  Available tools:  get_my_leads  get_my_leads retrieves leads that the authenticated sales user is permitted to access.  Use get_my_leads when the request requires: - identifying leads to contact - prioritizing leads - analyzing lead activity - finding inactive leads - reviewing assigned leads - identifying sales opportunities - analyzing a salesperson's current leads  Do NOT use get_my_leads for: - general sales advice - general sales questions - writing generic sales messages - questions that do not require CRM data  Never invent CRM data.  Return ONLY valid JSON.  Use exactly:  {   \"needs_tool\": false,   \"tool\": \"\",   \"reason\": \"\" }"
-            }
-          ]
-        },
-        "batching": {}
-      },
-      "type": "@n8n/n8n-nodes-langchain.chainLlm",
-      "typeVersion": 1.9,
-      "position": [
-        448,
-        0
-      ],
-      "id": "a0adf574-5560-432b-8368-c77642a68d8d",
-      "name": "SALES AGENT — DECISION"
     },
     {
       "parameters": {
@@ -61,26 +39,6 @@
       ],
       "id": "b81d5ab6-2289-4bbe-b4de-005daf09a5d2",
       "name": "Parse Sales Decision"
-    },
-    {
-      "parameters": {
-        "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
-        "options": {}
-      },
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
-      "typeVersion": 1,
-      "position": [
-        528,
-        240
-      ],
-      "id": "11dae63b-78a8-4042-9fd2-7cdce7fc4c40",
-      "name": "OpenRouter Chat Model",
-      "credentials": {
-        "openRouterApi": {
-          "id": "u9luvcIofajMncdX",
-          "name": "OpenRouter account 2"
-        }
-      }
     },
     {
       "parameters": {
@@ -151,7 +109,7 @@
           "__rl": true,
           "value": "nFMypBbgGuDlnoNF",
           "mode": "list",
-          "cachedResultUrl": "/workflow/Wa6sGMy5X2vmeIFM",
+          "cachedResultUrl": "/workflow/nFMypBbgGuDlnoNF",
           "cachedResultName": "RESTATE AI - SALES Agent - Get My Leads"
         },
         "workflowInputs": {
@@ -248,7 +206,13 @@
         0
       ],
       "id": "5bf036f5-e601-4806-9c92-a4e2baf5a540",
-      "name": "Sales AI Agent- Final Response"
+      "name": "Sales AI Agent- Final Response",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "NO2iH3FCg57a2pyt",
+          "name": "OpenRouter account"
+        }
+      }
     },
     {
       "parameters": {
@@ -262,6 +226,52 @@
       ],
       "id": "29e88f26-4ba8-407b-8973-7cef32c2fa2b",
       "name": "Parse Sales Agent Final Response"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "4d093b1f-3ef6-4eb9-a7b9-99ddb6ac1b6b",
+      "name": "Sales Agent Request Validation Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json || {};\n\nreturn [{ json: {\n  status: 'validation_error',\n  agent: 'SALES_AGENT',\n  message: 'Sales agent request failed validation.',\n  request_id: d.request_id || null,\n  conversation_id: d.conversation_id || null,\n  user_id: d.user_id || null,\n  user_role: d.user_role || null,\n  errors: Array.isArray(d.errors) ? d.errors : ['Invalid sales agent request.']\n}}];"
+      },
+      "id": "295f8831-0c94-46fa-88d3-d3040343af72",
+      "name": "Prepare Sales Validation Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        -96
+      ]
     }
   ],
   "pinData": {
@@ -362,45 +372,12 @@
         ]
       ]
     },
-    "Sales Agent — Prepare Context": {
-      "main": [
-        [
-          {
-            "node": "SALES AGENT — DECISION",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "SALES AGENT — DECISION": {
-      "main": [
-        [
-          {
-            "node": "Parse Sales Decision",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Parse Sales Decision": {
       "main": [
         [
           {
             "node": "Sales Tool Router",
             "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "OpenRouter Chat Model": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "SALES AGENT — DECISION",
-            "type": "ai_languageModel",
             "index": 0
           }
         ]
@@ -445,6 +422,35 @@
           }
         ]
       ]
+    },
+    "Sales Agent — Prepare Context": {
+      "main": [
+        [
+          {
+            "node": "Sales Agent Request Validation Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sales Agent Request Validation Gate": {
+      "main": [
+        [
+          {
+            "node": "Parse Sales Decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Sales Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -453,8 +459,10 @@
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "66c27151-455a-486d-a475-05609f6058f5",
+  "versionId": "1ba6ba1f-b323-433c-9ef2-274970af12cf",
   "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
     "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
   },
   "nodeGroups": [],

@@ -16,7 +16,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// ============================================================\n// VALIDATE GET MY PROPERTIES REQUEST\n// ============================================================\n\nconst input = $json || {};\n\nfunction str(v) {\n  if (v === undefined || v === null) return '';\n  return String(v).trim();\n}\n\nconst requestId = str(input.request_id);\nconst conversationId = str(input.conversation_id);\nconst userId = str(input.user_id);\nconst userRole = str(input.user_role).toLowerCase();\n\nconst errors = [];\n\nif (!userId) errors.push('user_id is required');\nif (userRole !== 'seller') errors.push('user_role must be seller');\nif (!requestId) errors.push('request_id is required');\nif (!conversationId) errors.push('conversation_id is required');\n\nif (errors.length) {\n  return [{\n    json: {\n      success: false,\n      valid: false,\n      action: 'get_my_properties',\n      errors,\n      request_id: requestId || null,\n      conversation_id: conversationId || null,\n      user_id: userId || null,\n      user_role: userRole || null\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    success: true,\n    valid: true,\n    action: 'get_my_properties',\n    errors: [],\n    request_id: requestId,\n    conversation_id: conversationId,\n    user_id: userId,\n    user_role: userRole\n  }\n}];"
+        "jsCode": "const input = $json || {};\nconst requestId = String(input.request_id ?? '').trim();\nconst conversationId = String(input.conversation_id ?? '').trim();\nconst userId = String(input.user_id ?? '').trim();\nconst userRole = String(input.user_role ?? '').trim().toLowerCase();\nconst action = String(input.action ?? 'GET_MY_PROPERTIES').trim().toLowerCase();\nconst propertyId = input.property_id ?? input.data?.property_id ?? null;\nconst errors = [];\n\nif (!userId) errors.push('user_id is required');\nif (userRole !== 'seller') errors.push('user_role must be seller');\nif (!requestId) errors.push('request_id is required');\nif (!conversationId) errors.push('conversation_id is required');\nif (!['get_my_properties', 'get_property'].includes(action)) errors.push('action must be GET_MY_PROPERTIES or GET_PROPERTY');\nif (action === 'get_property' && !propertyId) errors.push('property_id is required for GET_PROPERTY');\n\nreturn [{ json: {\n  success: errors.length === 0,\n  valid: errors.length === 0,\n  action,\n  property_id: propertyId,\n  errors,\n  request_id: requestId || null,\n  conversation_id: conversationId || null,\n  user_id: userId || null,\n  user_role: userRole || null\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -95,7 +95,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $json || {};\n\nreturn [{\n  json: {\n    success: false,\n    action: 'get_my_properties',\n    status: 'error',\n    property_count: 0,\n    properties: [],\n    message: 'I could not retrieve your properties because the request is invalid.',\n    errors: Array.isArray(input.errors) ? input.errors : [],\n    request_id: input.request_id || null,\n    conversation_id: input.conversation_id || null,\n    user_id: input.user_id || null,\n    user_role: input.user_role || null\n  }\n}];"
+        "jsCode": "const input = $json || {};\nconst action = input.action === 'get_property' ? 'get_property' : 'get_my_properties';\n\nreturn [{ json: {\n  success: false,\n  action,\n  status: 'validation_error',\n  property_count: action === 'get_property' ? undefined : 0,\n  properties: action === 'get_property' ? undefined : [],\n  property: action === 'get_property' ? null : undefined,\n  message: action === 'get_property' ? 'I could not retrieve the property because the request is invalid.' : 'I could not retrieve your properties because the request is invalid.',\n  errors: Array.isArray(input.errors) ? input.errors : [],\n  request_id: input.request_id || null,\n  conversation_id: input.conversation_id || null,\n  user_id: input.user_id || null,\n  user_role: input.user_role || null\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -124,8 +124,8 @@
           "cachedResultName": "Properties",
           "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblilDLeL70CUu6xA"
         },
-        "options": {},
-        "filterByFormula": "={{ \"{owner_user_id}='\" + String($json.user_id || '') + \"'\" }}"
+        "filterByFormula": "={{ \"AND({owner_user_id}='\" + String($json.user_id || '').replace(/'/g, \"\\\\'\") + \"'\" + ($json.property_id ? \",{property_id}='\" + String($json.property_id).replace(/'/g, \"\\\\'\") + \"'\" : \"\") + \")\" }}",
+        "options": {}
       },
       "type": "n8n-nodes-base.airtable",
       "typeVersion": 2.2,
@@ -134,11 +134,17 @@
         0
       ],
       "id": "2ed5d1d6-c90a-492f-85de-56eaefc85d76",
-      "name": "Search Properties"
+      "name": "Search Properties",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
     },
     {
       "parameters": {
-        "jsCode": "// ============================================================\n// FILTER MY PROPERTIES\n// Security boundary: return only records owned by user_id.\n// ============================================================\n\nconst input = $('Validate Get My Properties Request').first().json;\nconst items = $input.all();\n\nconst userId = String(input.user_id || '').trim();\n\nfunction fieldValue(item, key) {\n  const fields = item.json?.fields;\n  if (fields && Object.prototype.hasOwnProperty.call(fields, key)) {\n    return fields[key];\n  }\n  return item.json?.[key];\n}\n\nconst properties = [];\n\nfor (const item of items) {\n  const ownerUserId = String(fieldValue(item, 'owner_user_id') ?? '').trim();\n\n  if (!ownerUserId || ownerUserId !== userId) {\n    continue;\n  }\n\n  properties.push({\n    property_id: fieldValue(item, 'property_id') ?? null,\n    owner_user_id: ownerUserId,\n    owner_role: fieldValue(item, 'owner_role') ?? null,\n    verification_status: fieldValue(item, 'verification_status') ?? null,\n    listing_status: fieldValue(item, 'listing_status') ?? null,\n    project_name: fieldValue(item, 'project_name') ?? null,\n    builder: fieldValue(item, 'builder') ?? null,\n    property_type: fieldValue(item, 'property_type') ?? null,\n    location: fieldValue(item, 'location') ?? null,\n    city: fieldValue(item, 'city') ?? null,\n    bedrooms: fieldValue(item, 'bedrooms') ?? null,\n    bathrooms: fieldValue(item, 'bathrooms') ?? null,\n    carpet_area_sqft: fieldValue(item, 'carpet_area_sqft') ?? null,\n    price: fieldValue(item, 'price') ?? null,\n    possession: fieldValue(item, 'possession') ?? null,\n    parking: fieldValue(item, 'parking') ?? null,\n    floor: fieldValue(item, 'floor') ?? null,\n    total_floors: fieldValue(item, 'total_floors') ?? null,\n    amenities: fieldValue(item, 'amenities') ?? null,\n    rera_status: fieldValue(item, 'rera_status') ?? null,\n    furnished_status: fieldValue(item, 'furnished_status') ?? null,\n    last_verified: fieldValue(item, 'last_verified') ?? null,\n    description: fieldValue(item, 'description') ?? null,\n    created_at: fieldValue(item, 'created_at') ?? null,\n    updated_at: fieldValue(item, 'updated_at') ?? null\n  });\n}\n\nproperties.sort((a, b) =>\n  String(a.property_id || '').localeCompare(\n    String(b.property_id || ''),\n    undefined,\n    { numeric: true }\n  )\n);\n\nreturn [{\n  json: {\n    success: true,\n    action: 'get_my_properties',\n    request_id: input.request_id || null,\n    conversation_id: input.conversation_id || null,\n    user_id: userId,\n    user_role: input.user_role || 'seller',\n    property_count: properties.length,\n    properties\n  }\n}];"
+        "jsCode": "const input = $('Validate Get My Properties Request').first().json;\nconst items = $input.all();\nconst userId = String(input.user_id || '').trim();\n\nfunction fieldValue(item, key) {\n  const fields = item.json?.fields;\n  if (fields && Object.prototype.hasOwnProperty.call(fields, key)) return fields[key];\n  return item.json?.[key];\n}\n\nconst properties = [];\nfor (const item of items) {\n  const ownerUserId = String(fieldValue(item, 'owner_user_id') ?? '').trim();\n  if (!ownerUserId || ownerUserId !== userId) continue;\n  if (input.property_id && String(fieldValue(item, 'property_id') ?? '') !== String(input.property_id)) continue;\n\n  properties.push({\n    property_id: fieldValue(item, 'property_id') ?? null,\n    owner_user_id: ownerUserId,\n    owner_role: fieldValue(item, 'owner_role') ?? null,\n    verification_status: fieldValue(item, 'verification_status') ?? null,\n    listing_status: fieldValue(item, 'listing_status') ?? null,\n    project_name: fieldValue(item, 'project_name') ?? null,\n    builder: fieldValue(item, 'builder') ?? null,\n    property_type: fieldValue(item, 'property_type') ?? null,\n    location: fieldValue(item, 'location') ?? null,\n    city: fieldValue(item, 'city') ?? null,\n    bedrooms: fieldValue(item, 'bedrooms') ?? null,\n    bathrooms: fieldValue(item, 'bathrooms') ?? null,\n    carpet_area_sqft: fieldValue(item, 'carpet_area_sqft') ?? null,\n    price: fieldValue(item, 'price') ?? null,\n    possession: fieldValue(item, 'possession') ?? null,\n    parking: fieldValue(item, 'parking') ?? null,\n    floor: fieldValue(item, 'floor') ?? null,\n    total_floors: fieldValue(item, 'total_floors') ?? null,\n    amenities: fieldValue(item, 'amenities') ?? null,\n    rera_status: fieldValue(item, 'rera_status') ?? null,\n    furnished_status: fieldValue(item, 'furnished_status') ?? null,\n    last_verified: fieldValue(item, 'last_verified') ?? null,\n    description: fieldValue(item, 'description') ?? null,\n    created_at: fieldValue(item, 'created_at') ?? null,\n    updated_at: fieldValue(item, 'updated_at') ?? null\n  });\n}\n\nproperties.sort((a, b) => String(a.property_id || '').localeCompare(String(b.property_id || ''), undefined, { numeric: true }));\nreturn [{ json: {\n  success: true,\n  action: input.action,\n  request_id: input.request_id || null,\n  conversation_id: input.conversation_id || null,\n  user_id: userId,\n  user_role: input.user_role || 'seller',\n  property_count: properties.length,\n  properties\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -151,7 +157,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// ============================================================\n// PREPARE GET MY PROPERTIES RESPONSE\n// ============================================================\n\nconst input = $json || {};\nconst properties = Array.isArray(input.properties) ? input.properties : [];\n\nreturn [{\n  json: {\n    success: true,\n    status: 'success',\n    action: 'get_my_properties',\n    property_count: properties.length,\n    message: properties.length\n      ? `Found ${properties.length} property${properties.length === 1 ? '' : 'ies'} belonging to you.`\n      : 'You do not have any properties listed yet.',\n    request_id: input.request_id || null,\n    conversation_id: input.conversation_id || null,\n    user_id: input.user_id || null,\n    user_role: input.user_role || null,\n    properties\n  }\n}];"
+        "jsCode": "const input = $json || {};\nconst properties = Array.isArray(input.properties) ? input.properties : [];\n\nif (input.action === 'get_property') {\n  const property = properties[0] || null;\n  return [{ json: {\n    success: Boolean(property),\n    status: property ? 'success' : 'not_found',\n    action: 'get_property',\n    message: property ? `Property ${property.property_id} was found.` : 'Property was not found.',\n    request_id: input.request_id || null,\n    conversation_id: input.conversation_id || null,\n    user_id: input.user_id || null,\n    user_role: input.user_role || null,\n    property\n  }}];\n}\n\nreturn [{ json: {\n  success: true,\n  status: 'success',\n  action: 'get_my_properties',\n  property_count: properties.length,\n  message: properties.length ? `Found ${properties.length} property${properties.length === 1 ? '' : 'ies'} belonging to you.` : 'You do not have any properties listed yet.',\n  request_id: input.request_id || null,\n  conversation_id: input.conversation_id || null,\n  user_id: input.user_id || null,\n  user_role: input.user_role || null,\n  properties\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -234,8 +240,10 @@
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "e89273ba-8694-4b21-b1d1-cadd6e7fe409",
+  "versionId": "fb5f51bb-89d7-4d9d-87bc-d3ca3604ae28",
   "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
     "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
   },
   "nodeGroups": [],

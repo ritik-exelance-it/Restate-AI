@@ -104,11 +104,17 @@
         48
       ],
       "id": "0c0f1e8b-d5cc-4c0d-9ed0-ee18c1f21a99",
-      "name": "Get Property"
+      "name": "Get Property",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
     },
     {
       "parameters": {
-        "jsCode": "const request =\n  $('Validate Property Buyer Match Request').first().json;\n\nconst rows = $input.all().map(item =>\n  item.json.fields || item.json\n);\n\nconst property = rows.find(\n  p =>\n    String(p.property_id ?? '') ===\n    String(request.property_id ?? '')\n);\n\nif (!property) {\n  return [\n    {\n      json: {\n        ...request,\n        property_found: false,\n        eligible: false,\n        status: 'not_found',\n        message: `Property ${request.property_id} was not found.`,\n        errors: [\n          `Property ${request.property_id} was not found.`\n        ]\n      }\n    }\n  ];\n}\n\nconst listingStatus = String(\n  property.listing_status ?? ''\n)\n  .trim()\n  .toUpperCase()\n  .replace(/\\s+/g, '_');\n\nconst verificationStatus = String(\n  property.rera_status ?? ''\n)\n  .trim()\n  .toUpperCase()\n  .replace(/\\s+/g, '_');\n\nconst eligible =\n  listingStatus === 'AVAILABLE' &&\n  verificationStatus === 'REGISTERED';\n\nreturn [\n  {\n    json: {\n      ...request,\n      property_found: true,\n      eligible,\n      property\n    }\n  }\n];"
+        "jsCode": "const request = $('Validate Property Buyer Match Request').first().json;\nconst rows = $input.all().map(item => item.json.fields || item.json);\nconst property = rows.find(p => String(p.property_id ?? '') === String(request.property_id ?? ''));\n\nif (!property) {\n  return [{ json: {\n    ...request,\n    property_found: false,\n    authorized: false,\n    eligible: false,\n    status: 'not_found',\n    message: `Property ${request.property_id} was not found.`,\n    errors: [`Property ${request.property_id} was not found.`]\n  }}];\n}\n\nconst ownerId = String(property.owner_user_id ?? '').trim();\nconst requestedUserId = String(request.user_id ?? '').trim();\nconst authorized = Boolean(ownerId && requestedUserId && ownerId === requestedUserId);\n\nif (!authorized) {\n  return [{ json: {\n    ...request,\n    property_found: true,\n    authorized: false,\n    eligible: false,\n    property,\n    status: 'forbidden',\n    message: 'You are not authorized to match buyers for this property.',\n    errors: ['Property belongs to another user.']\n  }}];\n}\n\nconst normalize = value => String(value ?? '').trim().toUpperCase().replace(/\\s+/g, '_');\nconst listingStatus = normalize(property.listing_status);\nconst verificationStatus = normalize(property.verification_status ?? property.rera_status);\nconst eligible = listingStatus === 'AVAILABLE' && ['VERIFIED', 'REGISTERED'].includes(verificationStatus);\n\nreturn [{ json: {\n  ...request,\n  property_found: true,\n  authorized: true,\n  eligible,\n  property,\n  status: eligible ? 'eligible' : 'not_eligible'\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -121,7 +127,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const d = $json;\n\nlet reason = 'Property is not eligible for buyer matching.';\n\nif (!d.property_found) {\n  reason = `Property ${d.property_id} was not found.`;\n} else if (\n  String(d.property?.listing_status || '')\n    .toUpperCase() !== 'AVAILABLE'\n) {\n  reason = 'Property is not currently available.';\n} else if (\n  String(d.property?.verification_status || '')\n    .toUpperCase() !== 'REGISTERED'\n) {\n  reason = 'Property is not verified.';\n}\n\nreturn [\n  {\n    json: {\n      status: d.property_found ? 'not_eligible' : 'not_found',\n      action: 'PROPERTY_TO_BUYER_MATCH',\n      property_id: d.property_id,\n      request_id: d.request_id,\n      conversation_id: d.conversation_id,\n      buyer_count: 0,\n      matches: [],\n      message: reason,\n      errors: [reason]\n    }\n  }\n];"
+        "jsCode": "const d = $json;\n\nlet reason = 'Property is not eligible for buyer matching.';\n\nif (d.status === 'forbidden') {\n  reason = 'You are not authorized to match buyers for this property.';\n} else if (!d.property_found) {\n  reason = `Property ${d.property_id} was not found.`;\n} else if (d.authorized === false) {\n  reason = 'You are not authorized to match buyers for this property.';\n} else {\n  const listing = String(d.property?.listing_status ?? '').trim().toUpperCase().replace(/\\s+/g, '_');\n  const verification = String(d.property?.verification_status ?? d.property?.rera_status ?? '').trim().toUpperCase().replace(/\\s+/g, '_');\n\n  if (listing !== 'AVAILABLE') {\n    reason = 'Property is not currently available.';\n  } else if (!['VERIFIED', 'REGISTERED'].includes(verification)) {\n    reason = 'Property is not verified.';\n  }\n}\n\nreturn [{ json: {\n  status: d.status === 'forbidden' ? 'forbidden' : (d.property_found ? 'not_eligible' : 'not_found'),\n  action: 'PROPERTY_TO_BUYER_MATCH',\n  property_id: d.property_id,\n  request_id: d.request_id,\n  conversation_id: d.conversation_id,\n  buyer_count: 0,\n  matches: [],\n  message: reason,\n  errors: [reason]\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -159,11 +165,17 @@
         32
       ],
       "id": "3bfa6dd1-89ff-4bae-8b45-fdbe1df7ef16",
-      "name": "Search records"
+      "name": "Search records",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "mwkHKOVg12o64dXe",
+          "name": "Airtable account"
+        }
+      }
     },
     {
       "parameters": {
-        "jsCode": "const rows = $input.all().map(item =>\n  item.json.fields || item.json\n);\n\nfunction parseRequirements(value) {\n  if (!value) return {};\n\n  if (typeof value === 'object') {\n    return value;\n  }\n\n  if (typeof value === 'string') {\n    const text = value.trim();\n\n    if (!text) return {};\n\n    try {\n      return JSON.parse(text);\n    } catch {\n      return {};\n    }\n  }\n\n  return {};\n}\n\nconst buyers = rows\n  .filter(user => {\n    const role = String(user.role ?? '')\n      .trim()\n      .toLowerCase();\n\n    const status = String(user.status ?? '')\n      .trim()\n      .toUpperCase();\n\n    return role === 'buyer' && status === 'ACTIVE';\n  })\n  .map(user => ({\n    ...user,\n    requirements: parseRequirements(\n      user.requirements\n    )\n  }));\n\nreturn buyers.map(buyer => ({\n  json: buyer\n}));"
+        "jsCode": "const rows = $input.all().map(item => item.json.fields || item.json);\n\nfunction parseRequirements(value) {\n  if (!value) return {};\n  if (typeof value === 'object') return value;\n  if (typeof value === 'string') {\n    const text = value.trim();\n    if (!text) return {};\n    try { return JSON.parse(text); } catch { return {}; }\n  }\n  return {};\n}\n\nconst buyers = rows\n  .filter(user => {\n    const role = String(user.role ?? '').trim().toLowerCase();\n    const status = String(user.status ?? '').trim().toUpperCase();\n    return role === 'buyer' && status === 'ACTIVE';\n  })\n  .map(user => ({\n    ...user,\n    user_id: user['user id'] ?? user.user_id ?? null,\n    role: user.role ?? user.user_role ?? 'buyer',\n    requirements: parseRequirements(user.Requirements ?? user.requirements)\n  }));\n\nif (!buyers.length) return [{ json: { no_active_buyers: true } }];\nreturn buyers.map(buyer => ({ json: buyer }));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -176,7 +188,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const propertyData =\n  $('Prepare Property Match Context').first().json;\n\nconst buyers = $input.all().map(item => item.json);\n\nreturn [\n  {\n    json: {\n      property_id: propertyData.property_id,\n      request_id: propertyData.request_id,\n      conversation_id: propertyData.conversation_id,\n      property: propertyData.property,\n      buyers\n    }\n  }\n];"
+        "jsCode": "const propertyData = $('Prepare Property Match Context').first().json;\nconst rows = $input.all().map(item => item.json);\nconst noActiveBuyers = rows.some(item => item.no_active_buyers === true);\nconst buyers = noActiveBuyers ? [] : rows;\n\nreturn [{ json: {\n  property_id: propertyData.property_id,\n  request_id: propertyData.request_id,\n  conversation_id: propertyData.conversation_id,\n  property: propertyData.property,\n  buyers,\n  no_active_buyers: noActiveBuyers\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -228,7 +240,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $json || {};\n\nconst matches = Array.isArray(input.matches)\n  ? input.matches\n  : [];\n\nreturn matches.map(match => ({\n  json: {\n    property_id: input.property_id,\n    request_id: input.request_id,\n    conversation_id: input.conversation_id,\n    property: input.property,\n    buyers_evaluated: input.buyers_evaluated,\n    ...match\n  }\n}));"
+        "jsCode": "const input = $json || {};\nconst matches = Array.isArray(input.matches) ? input.matches : [];\n\nif (!matches.length) {\n  return [{ json: {\n    property_id: input.property_id,\n    request_id: input.request_id,\n    conversation_id: input.conversation_id,\n    property: input.property,\n    buyers_evaluated: input.buyers_evaluated ?? 0,\n    no_matches: true\n  }}];\n}\n\nreturn matches.map(match => ({ json: {\n  property_id: input.property_id,\n  request_id: input.request_id,\n  conversation_id: input.conversation_id,\n  property: input.property,\n  buyers_evaluated: input.buyers_evaluated,\n  ...match\n}}));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -241,7 +253,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const items = $input.all();\n\nif (!items.length) {\n  return [\n    {\n      json: {\n        property_id: null,\n        buyers: []\n      }\n    }\n  ];\n}\n\nconst first = items[0].json;\n\nreturn [\n  {\n    json: {\n      property_id: first.property_id,\n      request_id: first.request_id,\n      conversation_id: first.conversation_id,\n      property: first.property,\n      buyers: items.map(item => ({\n        user_id: item.user_id,\n        name: item.name,\n        email: item.email,\n        phone: item.phone,\n        match_score: item.match_score,\n        matched_criteria: item.matched_criteria,\n        mismatched_criteria: item.mismatched_criteria,\n        tradeoffs: item.tradeoffs\n      }))\n    }\n  }\n];"
+        "jsCode": "const items = $input.all();\n\nif (!items.length) {\n  return [{ json: { property_id: null, buyers: [] } }];\n}\n\nconst first = items[0].json;\n\nif (first.no_matches === true) {\n  return [{ json: {\n    property_id: first.property_id,\n    request_id: first.request_id,\n    conversation_id: first.conversation_id,\n    property: first.property,\n    buyers: []\n  }}];\n}\n\nreturn [{ json: {\n  property_id: first.property_id,\n  request_id: first.request_id,\n  conversation_id: first.conversation_id,\n  property: first.property,\n  buyers: items.map(item => {\n    const buyer = item.json;\n    return {\n      user_id: buyer.user_id,\n      name: buyer.name,\n      email: buyer.email,\n      phone: buyer.phone,\n      match_score: buyer.match_score,\n      matched_criteria: buyer.matched_criteria,\n      mismatched_criteria: buyer.mismatched_criteria,\n      tradeoffs: buyer.tradeoffs\n    };\n  })\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -577,8 +589,10 @@
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "b967ba30-0086-4ab3-bbaa-a3dc27d0f4d9",
+  "versionId": "77777b84-b995-40ba-9bb7-73af81dcbc1b",
   "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
     "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
   },
   "nodeGroups": [],

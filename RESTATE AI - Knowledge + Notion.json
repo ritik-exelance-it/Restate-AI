@@ -1,0 +1,369 @@
+{
+  "name": "RESTATE AI - Knowledge + Notion",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "5cc24e05-663a-44c7-8df4-be748169e3d0",
+      "name": "Knowledge Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input=$json||{}; const data=input.data&&typeof input.data==='object'?input.data:{}; const query=String(input.query||data.query||input.user_message||input.message||'').trim(); const errors=[]; if(!query)errors.push('query is required'); if(!input.request_id)errors.push('request_id is required'); if(!input.conversation_id)errors.push('conversation_id is required'); if(!input.user_id)errors.push('user_id is required'); if(!input.user_role)errors.push('user_role is required'); return [{json:{valid:errors.length===0,errors,request_id:input.request_id||null,conversation_id:input.conversation_id||null,user_id:input.user_id||null,user_role:input.user_role||null,query,data}}];"
+      },
+      "id": "e9e0bfaf-34b6-44d5-823a-eab0fbebcc64",
+      "name": "Validate Knowledge Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f027b488-c807-4cc1-af78-5a167cb82440",
+      "name": "Knowledge Request Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "text": "={{ $json.query }}",
+        "limit": 5,
+        "options": {}
+      },
+      "id": "3828bc61-a874-4aa8-8ea3-5a8ccc5fe2b6",
+      "name": "Search Notion Pages",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        672,
+        208
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "notionApi": {
+          "id": "IZBZPisCopM8LjdE",
+          "name": "Notion account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.id }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "52a3ae5d-9a08-4d52-b03f-53d1b753a48c",
+      "name": "Has Notion Results?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getMarkdown",
+        "pageId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        }
+      },
+      "id": "1a64675b-c761-4f20-b27f-0c85e5a2f33a",
+      "name": "Get Notion Page Markdown",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        1120,
+        112
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "IZBZPisCopM8LjdE",
+          "name": "Notion account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const original=$('Knowledge Request').first().json; const searchPages=$('Search Notion Pages').all().map(item=>item.json); const pages=$input.all().map(item=>{const found=searchPages.find(p=>p.id===item.json.id)||{}; return {id:item.json.id||found.id||null,name:found.name||item.json.name||null,url:found.url||item.json.url||null,markdown:item.json.markdown||item.json.text||''};}); const context='User query:\\n'+(original.query||original.data?.query||'')+'\\n\\nNotion pages:\\n'+JSON.stringify(pages,null,2)+'\\n\\nAnswer using only the supplied Notion content. If the answer is not present, say it is not in the supplied knowledge.'; return [{json:{...original,pages,context}}];"
+      },
+      "id": "85910c11-e10b-48e3-80db-84cc07e309e0",
+      "name": "Prepare Knowledge Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.context }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are RESTATE AI Knowledge. Use only the supplied Notion pages. Never invent facts. Return only valid JSON with exactly: {\"answer\":\"\",\"sources\":[]}. Sources must contain page names and URLs from the supplied pages."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "e1154231-8cb7-407c-95cc-6252c1788595",
+      "name": "Knowledge Intelligence",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1568,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "options": {
+          "maxTokens": 1500,
+          "responseFormat": "json_object",
+          "temperature": 0.2
+        }
+      },
+      "id": "93a4d0be-4343-47de-a5f8-5ba624b0c19e",
+      "name": "Knowledge OpenRouter Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        1648,
+        336
+      ],
+      "credentials": {
+        "openRouterApi": {
+          "id": "u9luvcIofajMncdX",
+          "name": "OpenRouter account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ai=$json||{}; const original=$('Knowledge Request').first().json; const pages=$('Prepare Knowledge Context').first().json.pages||[]; let answer=typeof ai.answer==='string'?ai.answer:''; let sources=Array.isArray(ai.sources)?ai.sources:[]; if(!answer){const content=ai.text||ai.output||ai.response||ai.content||ai.choices?.[0]?.message?.content; if(!content)throw new Error('Knowledge Intelligence returned no content'); let parsed; try{parsed=typeof content==='string'?JSON.parse(content):content}catch(error){throw new Error('Knowledge Intelligence returned invalid JSON: '+content);} answer=parsed.answer||''; sources=Array.isArray(parsed.sources)?parsed.sources:[];} return [{json:{status:'success',action:'SEARCH_KNOWLEDGE',request_id:original.request_id||null,conversation_id:original.conversation_id||null,user_id:original.user_id||null,user_role:original.user_role||null,answer,sources:sources.length?sources:pages.map(p=>({name:p.name,url:p.url})),page_count:pages.length,results:pages}}];"
+      },
+      "id": "b73bc11a-9c45-4073-ad2c-70336481265c",
+      "name": "Prepare Knowledge Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const original=$('Knowledge Request').first().json; return [{json:{status:'no_match',action:'SEARCH_KNOWLEDGE',request_id:original.request_id||null,conversation_id:original.conversation_id||null,user_id:original.user_id||null,user_role:original.user_role||null,answer:'No Notion pages matched your query.',sources:[],page_count:0,results:[]}}];"
+      },
+      "id": "985da6ad-e84e-4d85-ba4f-3b5c947ee67b",
+      "name": "Prepare Knowledge No Match",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d=$json||{}; return [{json:{status:'validation_error',action:'SEARCH_KNOWLEDGE',request_id:d.request_id||null,conversation_id:d.conversation_id||null,user_id:d.user_id||null,user_role:d.user_role||null,message:'Knowledge request failed validation.',errors:Array.isArray(d.errors)?d.errors:['Invalid knowledge request.']}}];"
+      },
+      "id": "958eed0b-e087-4822-9361-064c2a3aeca9",
+      "name": "Prepare Knowledge Validation Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        400
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Knowledge Request": {
+      "main": [
+        [
+          {
+            "node": "Validate Knowledge Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Knowledge Request": {
+      "main": [
+        [
+          {
+            "node": "Knowledge Request Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Knowledge Request Valid?": {
+      "main": [
+        [
+          {
+            "node": "Search Notion Pages",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Knowledge Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Notion Pages": {
+      "main": [
+        [
+          {
+            "node": "Has Notion Results?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Notion Results?": {
+      "main": [
+        [
+          {
+            "node": "Get Notion Page Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Knowledge No Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Notion Page Markdown": {
+      "main": [
+        [
+          {
+            "node": "Prepare Knowledge Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Knowledge Context": {
+      "main": [
+        [
+          {
+            "node": "Knowledge Intelligence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Knowledge Intelligence": {
+      "main": [
+        [
+          {
+            "node": "Prepare Knowledge Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Knowledge OpenRouter Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Knowledge Intelligence",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "642e18ac-3a7d-4f11-9e37-7f389c33aa8e",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
+  },
+  "nodeGroups": [],
+  "id": "SC50mwE42COefCqU",
+  "tags": []
+}

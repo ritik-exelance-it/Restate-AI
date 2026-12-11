@@ -29,7 +29,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const d = $json || {};\nconst data = d.data || {};\nconst errors = [];\n\nconst validActions = [\n  'SEND_EMAIL',\n  'SEARCH_EMAIL',\n  'CREATE_CALENDAR_EVENT',\n  'UPDATE_CALENDAR_EVENT',\n  'CANCEL_CALENDAR_EVENT',\n  'GET_CALENDAR_EVENT',\n  'UPLOAD_DRIVE_FILE',\n  'GET_DRIVE_FILE'\n];\n\nif (!d.action) {\n  errors.push('action is required');\n} else if (!validActions.includes(d.action)) {\n  errors.push(`Unsupported Google Workspace action: ${d.action}`);\n}\n\nif (!d.request_id) {\n  errors.push('request_id is required');\n}\n\n/* ---------------- EMAIL ---------------- */\n\nif (d.action === 'SEND_EMAIL') {\n  if (!data.to) {\n    errors.push('SEND_EMAIL requires data.to');\n  }\n\n  if (!data.subject) {\n    errors.push('SEND_EMAIL requires data.subject');\n  }\n\n  if (!data.body) {\n    errors.push('SEND_EMAIL requires data.body');\n  }\n}\n\nif (d.action === 'SEARCH_EMAIL') {\n  if (!data.query) {\n    errors.push('SEARCH_EMAIL requires data.query');\n  }\n}\n\n/* ---------------- CALENDAR ---------------- */\n\nif (d.action === 'CREATE_CALENDAR_EVENT') {\n  if (!data.summary) {\n    errors.push('CREATE_CALENDAR_EVENT requires data.summary');\n  }\n\n  if (!data.start) {\n    errors.push('CREATE_CALENDAR_EVENT requires data.start');\n  }\n\n  if (!data.end) {\n    errors.push('CREATE_CALENDAR_EVENT requires data.end');\n  }\n\n  if (data.attendees !== undefined && !Array.isArray(data.attendees)) {\n    errors.push('CREATE_CALENDAR_EVENT data.attendees must be an array');\n  }\n}\n\nif (d.action === 'UPDATE_CALENDAR_EVENT') {\n  if (!data.event_id) {\n    errors.push('UPDATE_CALENDAR_EVENT requires data.event_id');\n  }\n\n  if (\n    !data.summary &&\n    !data.description &&\n    !data.start &&\n    !data.end &&\n    data.attendees === undefined\n  ) {\n    errors.push(\n      'UPDATE_CALENDAR_EVENT requires at least one field to update'\n    );\n  }\n}\n\nif (\n  d.action === 'CANCEL_CALENDAR_EVENT' ||\n  d.action === 'GET_CALENDAR_EVENT'\n) {\n  if (!data.event_id) {\n    errors.push(`${d.action} requires data.event_id`);\n  }\n}\n\n/* ---------------- GOOGLE DRIVE ---------------- */\n\nif (d.action === 'UPLOAD_DRIVE_FILE') {\n  if (!data.file_name) {\n    errors.push('UPLOAD_DRIVE_FILE requires data.file_name');\n  }\n\n  /*\n   * folder_id is optional because the workflow\n   * resolves it using Search files and folders.\n   */\n  if (!data.folder_id && !data.folder_name) {\n    errors.push(\n      'UPLOAD_DRIVE_FILE requires data.folder_name or data.folder_id'\n    );\n  }\n\n  if (\n    data.content === undefined &&\n    !data.file_id &&\n    !data.binary_field\n  ) {\n    errors.push(\n      'UPLOAD_DRIVE_FILE requires data.content'\n    );\n  }\n}\n\nif (d.action === 'GET_DRIVE_FILE') {\n  if (!data.file_id) {\n    errors.push('GET_DRIVE_FILE requires data.file_id');\n  }\n}\n\n/* ---------------- RESULT ---------------- */\n\nreturn [\n  {\n    json: {\n      ...d,\n      validation: {\n        valid: errors.length === 0,\n        errors\n      }\n    }\n  }\n];"
+        "jsCode": "const d=$json||{};const data=d.data||{};const errors=[];const validActions=['SEND_EMAIL','SEARCH_EMAIL','CREATE_CALENDAR_EVENT','UPDATE_CALENDAR_EVENT','CANCEL_CALENDAR_EVENT','GET_CALENDAR_EVENT','UPLOAD_DRIVE_FILE','GET_DRIVE_FILE','SEARCH_DRIVE_FILES'];if(!d.action)errors.push('action is required');else if(!validActions.includes(d.action))errors.push(`Unsupported Google Workspace action: ${d.action}`);if(!d.request_id)errors.push('request_id is required');if(d.action==='SEND_EMAIL'){if(!data.to)errors.push('SEND_EMAIL requires data.to');if(!data.subject)errors.push('SEND_EMAIL requires data.subject');if(!data.body)errors.push('SEND_EMAIL requires data.body');}if(d.action==='SEARCH_EMAIL'&&!data.query)errors.push('SEARCH_EMAIL requires data.query');if(d.action==='SEARCH_DRIVE_FILES'&&!data.query)errors.push('SEARCH_DRIVE_FILES requires data.query');if(d.action==='CREATE_CALENDAR_EVENT'){if(!data.summary)errors.push('CREATE_CALENDAR_EVENT requires data.summary');if(!data.start)errors.push('CREATE_CALENDAR_EVENT requires data.start');if(!data.end)errors.push('CREATE_CALENDAR_EVENT requires data.end');if(data.attendees!==undefined&&!Array.isArray(data.attendees))errors.push('CREATE_CALENDAR_EVENT data.attendees must be an array');}if(d.action==='UPDATE_CALENDAR_EVENT'){if(!data.event_id)errors.push('UPDATE_CALENDAR_EVENT requires data.event_id');if(!data.summary&&!data.description&&!data.start&&!data.end&&data.attendees===undefined)errors.push('UPDATE_CALENDAR_EVENT requires at least one field to update');}if(d.action==='CANCEL_CALENDAR_EVENT'||d.action==='GET_CALENDAR_EVENT'){if(!data.event_id)errors.push(`${d.action} requires data.event_id`);}if(d.action==='UPLOAD_DRIVE_FILE'){if(!data.file_name)errors.push('UPLOAD_DRIVE_FILE requires data.file_name');if(!data.folder_id&&!data.folder_name)errors.push('UPLOAD_DRIVE_FILE requires data.folder_name or data.folder_id');if(data.content===undefined&&!data.file_id&&!data.binary_field)errors.push('UPLOAD_DRIVE_FILE requires data.content');}if(d.action==='GET_DRIVE_FILE'&&!data.file_id)errors.push('GET_DRIVE_FILE requires data.file_id');return[{json:{...d,validation:{valid:errors.length===0,errors}}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -108,7 +108,7 @@
                       "type": "string",
                       "operation": "equals"
                     },
-                    "id": "14292023-73c4-4d68-870d-ef2183a35da3"
+                    "id": "send-email"
                   }
                 ],
                 "combinator": "and"
@@ -126,14 +126,13 @@
                 },
                 "conditions": [
                   {
-                    "id": "8706f3ff-7206-4c49-8410-93936e20ac04",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "SEARCH_EMAIL",
                     "operator": {
                       "type": "string",
-                      "operation": "equals",
-                      "name": "filter.operator.equals"
-                    }
+                      "operation": "equals"
+                    },
+                    "id": "search-email"
                   }
                 ],
                 "combinator": "and"
@@ -151,14 +150,13 @@
                 },
                 "conditions": [
                   {
-                    "id": "deda3c9d-8c68-4eb1-a272-8db7484b42d6",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "CREATE_CALENDAR_EVENT",
                     "operator": {
                       "type": "string",
-                      "operation": "equals",
-                      "name": "filter.operator.equals"
-                    }
+                      "operation": "equals"
+                    },
+                    "id": "create-calendar"
                   }
                 ],
                 "combinator": "and"
@@ -176,14 +174,13 @@
                 },
                 "conditions": [
                   {
-                    "id": "cca0bf7f-384b-433d-b9dc-f0398dbda9c7",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "UPDATE_CALENDAR_EVENT",
                     "operator": {
                       "type": "string",
-                      "operation": "equals",
-                      "name": "filter.operator.equals"
-                    }
+                      "operation": "equals"
+                    },
+                    "id": "update-calendar"
                   }
                 ],
                 "combinator": "and"
@@ -201,14 +198,13 @@
                 },
                 "conditions": [
                   {
-                    "id": "04fc013c-9df3-43a7-99e0-b4bd7e6ebccb",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "CANCEL_CALENDAR_EVENT",
                     "operator": {
                       "type": "string",
-                      "operation": "equals",
-                      "name": "filter.operator.equals"
-                    }
+                      "operation": "equals"
+                    },
+                    "id": "cancel-calendar"
                   }
                 ],
                 "combinator": "and"
@@ -226,14 +222,13 @@
                 },
                 "conditions": [
                   {
-                    "id": "9ed7a67a-2bdc-421d-be1d-89e37a56c442",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "GET_CALENDAR_EVENT",
                     "operator": {
                       "type": "string",
-                      "operation": "equals",
-                      "name": "filter.operator.equals"
-                    }
+                      "operation": "equals"
+                    },
+                    "id": "get-calendar"
                   }
                 ],
                 "combinator": "and"
@@ -251,14 +246,13 @@
                 },
                 "conditions": [
                   {
-                    "id": "bec2ab8f-8d6b-4999-8b69-4caaedd35f9e",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "UPLOAD_DRIVE_FILE",
                     "operator": {
                       "type": "string",
-                      "operation": "equals",
-                      "name": "filter.operator.equals"
-                    }
+                      "operation": "equals"
+                    },
+                    "id": "upload-drive"
                   }
                 ],
                 "combinator": "and"
@@ -276,20 +270,43 @@
                 },
                 "conditions": [
                   {
-                    "id": "060c048e-9486-4e3d-a6f2-36df9ee07510",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "GET_DRIVE_FILE",
                     "operator": {
                       "type": "string",
-                      "operation": "equals",
-                      "name": "filter.operator.equals"
-                    }
+                      "operation": "equals"
+                    },
+                    "id": "get-drive"
                   }
                 ],
                 "combinator": "and"
               },
               "renameOutput": true,
               "outputKey": "GET_DRIVE_FILE"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "SEARCH_DRIVE_FILES",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "search-drive"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "SEARCH_DRIVE_FILES"
             }
           ]
         },
@@ -322,7 +339,13 @@
       ],
       "id": "d245efbe-5991-4cfb-9df1-3f3d362eeba7",
       "name": "Send a message",
-      "webhookId": "0747a7b5-f2cb-4e13-84be-87875e089798"
+      "webhookId": "0747a7b5-f2cb-4e13-84be-87875e089798",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xcaVl9sDsJ9jEqV4",
+          "name": "Gmail account 2"
+        }
+      }
     },
     {
       "parameters": {
@@ -340,7 +363,13 @@
       ],
       "id": "d6a0aad4-74b9-41a1-a817-b275a966319f",
       "name": "Get many messages",
-      "webhookId": "91cd9ec5-e7ed-421c-bc6b-c2cec3d5dfbb"
+      "webhookId": "91cd9ec5-e7ed-421c-bc6b-c2cec3d5dfbb",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xcaVl9sDsJ9jEqV4",
+          "name": "Gmail account 2"
+        }
+      }
     },
     {
       "parameters": {
@@ -367,7 +396,13 @@
         384
       ],
       "id": "7d0f9b73-4ce5-43a9-95ad-303c617f8408",
-      "name": "Create an event"
+      "name": "Create an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "esg76EnRoWb1XRyT",
+          "name": "Google Calendar account 2"
+        }
+      }
     },
     {
       "parameters": {
@@ -380,6 +415,9 @@
         },
         "eventId": "={{ $json.data.event_id }}",
         "updateFields": {
+          "description": "={{ $json.data.description }}",
+          "end": "={{ $json.data.end }}",
+          "start": "={{ $json.data.start }}",
           "summary": "={{ $json.data.summary }}"
         }
       },
@@ -390,7 +428,13 @@
         576
       ],
       "id": "4bd1eb6e-348b-47de-b793-ef75660fcfa3",
-      "name": "Update an event"
+      "name": "Update an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "esg76EnRoWb1XRyT",
+          "name": "Google Calendar account 2"
+        }
+      }
     },
     {
       "parameters": {
@@ -411,7 +455,13 @@
         1296
       ],
       "id": "29bedff1-f441-4f6e-9c50-7dc659abbf46",
-      "name": "Get an event"
+      "name": "Get an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "esg76EnRoWb1XRyT",
+          "name": "Google Calendar account 2"
+        }
+      }
     },
     {
       "parameters": {
@@ -432,7 +482,13 @@
         1104
       ],
       "id": "b97320c6-ede7-4918-a426-07430d3f1fcf",
-      "name": "Delete an event"
+      "name": "Delete an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "esg76EnRoWb1XRyT",
+          "name": "Google Calendar account 2"
+        }
+      }
     },
     {
       "parameters": {
@@ -456,7 +512,13 @@
         768
       ],
       "id": "6348991a-fb0f-428f-9314-0d2a3225642b",
-      "name": "Upload file"
+      "name": "Upload file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "6EPjCZiY9CZ5pVSd",
+          "name": "Google Drive account"
+        }
+      }
     },
     {
       "parameters": {
@@ -475,11 +537,17 @@
         1488
       ],
       "id": "8805f56d-47a7-4af8-8dae-f3f286047854",
-      "name": "Download file"
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "6EPjCZiY9CZ5pVSd",
+          "name": "Google Drive account"
+        }
+      }
     },
     {
       "parameters": {
-        "jsCode": "const input = $json || {};\n\nreturn [\n  {\n    json: {\n      status: 'success',\n      domain: 'GOOGLE_WORKSPACE',\n      action: input.action || null,\n      message: 'Google Workspace operation completed successfully.',\n      request_id: input.request_id || null,\n      conversation_id: input.conversation_id || null,\n      user_id: input.user_id || null,\n      lead_id: input.lead_id || null,\n      property_id: input.property_id || null,\n      result: input.result || input\n    }\n  }\n];"
+        "jsCode": "const result = $json || {};\nlet original = {};\n\ntry {\n  original = $('Normalize Google Workspace Request').first()?.json || {};\n} catch {\n  original = {};\n}\n\nreturn [{ json: {\n  status: 'success',\n  domain: 'GOOGLE_WORKSPACE',\n  action: original.action || result.action || null,\n  message: 'Google Workspace operation completed successfully.',\n  request_id: original.request_id || result.request_id || null,\n  conversation_id: original.conversation_id || result.conversation_id || null,\n  user_id: original.user_id || result.user_id || null,\n  lead_id: original.lead_id || result.lead_id || null,\n  property_id: original.property_id || result.property_id || null,\n  result: result.result || result\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -512,6 +580,12 @@
       "id": "e23828a0-a968-4431-a20d-e0346128925a",
       "name": "Search files and folders",
       "alwaysOutputData": true,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "6EPjCZiY9CZ5pVSd",
+          "name": "Google Drive account"
+        }
+      },
       "onError": "continueErrorOutput"
     },
     {
@@ -611,7 +685,13 @@
         944
       ],
       "id": "a8a2d751-83a2-4bd1-8717-3dd1c8323bfd",
-      "name": "Create folder"
+      "name": "Create folder",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "6EPjCZiY9CZ5pVSd",
+          "name": "Google Drive account"
+        }
+      }
     },
     {
       "parameters": {
@@ -625,6 +705,37 @@
       ],
       "id": "88888840-5c59-4a82-9185-68acf57cef91",
       "name": "Prepare Created Drive Folder"
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "queryString": "={{ $json.data.query }}",
+        "filter": {
+          "whatToSearch": "all"
+        },
+        "options": {
+          "fields": [
+            "id",
+            "name",
+            "mimeType",
+            "webViewLink"
+          ]
+        }
+      },
+      "id": "bc138254-06bc-42dc-a2eb-2b525621b547",
+      "name": "Search Drive Files",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        0,
+        1680
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "6EPjCZiY9CZ5pVSd",
+          "name": "Google Drive account"
+        }
+      }
     }
   ],
   "pinData": {
@@ -752,6 +863,13 @@
         [
           {
             "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search Drive Files",
             "type": "main",
             "index": 0
           }
@@ -936,6 +1054,17 @@
           }
         ]
       ]
+    },
+    "Search Drive Files": {
+      "main": [
+        [
+          {
+            "node": "Google Workspace Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -944,8 +1073,10 @@
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "1b3e030c-cb2a-4f24-80f2-af935ab704b8",
+  "versionId": "29346b15-3d62-48fb-b01c-83e677c991e2",
   "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
     "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
   },
   "nodeGroups": [],

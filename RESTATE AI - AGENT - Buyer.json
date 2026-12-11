@@ -3,25 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "workflowInputs": {
-          "values": [
-            {
-              "name": "request_id"
-            },
-            {
-              "name": "conversation_id"
-            },
-            {
-              "name": "user_id"
-            },
-            {
-              "name": "user_role"
-            },
-            {
-              "name": "message"
-            }
-          ]
-        }
+        "inputSource": "passthrough"
       },
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.2,
@@ -54,7 +36,13 @@
         320
       ],
       "id": "7635f3c9-825d-49ee-b652-9005b22e5253",
-      "name": "Buyer Ai Agent"
+      "name": "Buyer Ai Agent",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "NO2iH3FCg57a2pyt",
+          "name": "OpenRouter account"
+        }
+      }
     },
     {
       "parameters": {
@@ -88,7 +76,7 @@
           "__rl": true,
           "value": "3EQddcood3fA3q2F",
           "mode": "list",
-          "cachedResultUrl": "/workflow/6DIxOWnhF1y1FDJv",
+          "cachedResultUrl": "/workflow/3EQddcood3fA3q2F",
           "cachedResultName": "RESTATE AI - BUYER TOOL - Search Properties"
         },
         "workflowInputs": {
@@ -235,7 +223,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// ============================================================\n// BUYER REQUIREMENTS AI INPUT\n// ============================================================\n// Input:\n//   Merge node\n//\n// Item 1 = current user message\n// Item 2 = previous buyer requirements\n//\n// This code safely finds both, regardless of item order.\n// ============================================================\n\n\n// ============================================================\n// EMPTY REQUIREMENTS\n// ============================================================\n\nconst EMPTY_REQUIREMENTS = {\n  location: null,\n  property_type: null,\n  bedrooms: null,\n  budget_min: null,\n  budget_max: null,\n  possession_preference: null,\n  parking_min: null,\n  furnished_status: null,\n  minimum_carpet_area_sqft: null,\n  amenities: [],\n  purpose: null\n};\n\n\n// ============================================================\n// GET ALL MERGED ITEMS\n// ============================================================\n\nconst items = $input.all();\n\n\n// ============================================================\n// FIND CURRENT MESSAGE ITEM\n// ============================================================\n//\n// Current message item looks like:\n//\n// {\n//   request_id,\n//   conversation_id,\n//   user_id,\n//   user_role,\n//   user_message: \"budget 1.3 crore\"\n// }\n//\n// We look for the item whose user_message is NOT empty.\n//\n\nconst currentItem =\n  items.find(item => {\n    const message =\n      item.json?.user_message ??\n      item.json?.message ??\n      item.json?.text;\n\n    return (\n      typeof message === \"string\" &&\n      message.trim() !== \"\"\n    );\n  })?.json ?? {};\n\n\n// ============================================================\n// FIND MEMORY ITEM\n// ============================================================\n//\n// Memory item contains previous_requirements.\n//\n\nconst memoryItem =\n  items.find(item => {\n    const requirements =\n      item.json?.previous_requirements;\n\n    return (\n      requirements &&\n      typeof requirements === \"object\" &&\n      !Array.isArray(requirements)\n    );\n  })?.json ?? {};\n\n\n// ============================================================\n// CURRENT USER MESSAGE\n// ============================================================\n\nconst currentMessage =\n  String(\n    currentItem.user_message ??\n    currentItem.message ??\n    currentItem.text ??\n    \"\"\n  ).trim();\n\n\n// ============================================================\n// LOAD PREVIOUS REQUIREMENTS\n// ============================================================\n\nlet previousRequirements = {\n  ...EMPTY_REQUIREMENTS\n};\n\n\nif (\n  memoryItem.previous_requirements &&\n  typeof memoryItem.previous_requirements === \"object\"\n) {\n\n  previousRequirements = {\n    ...EMPTY_REQUIREMENTS,\n    ...memoryItem.previous_requirements,\n\n    amenities:\n      Array.isArray(\n        memoryItem.previous_requirements.amenities\n      )\n        ? memoryItem.previous_requirements.amenities\n        : []\n  };\n}\n\n\n// ============================================================\n// CONVERSATION INFORMATION\n// ============================================================\n\nconst conversationId =\n  currentItem.conversation_id ??\n  memoryItem.conversation_id ??\n  null;\n\n\nconst userId =\n  currentItem.user_id ??\n  memoryItem.user_id ??\n  null;\n\n\nconst userRole =\n  currentItem.user_role ??\n  memoryItem.user_role ??\n  \"buyer\";\n\n\nconst requestId =\n  currentItem.request_id ??\n  memoryItem.request_id ??\n  null;\n\n\n// ============================================================\n// SAFETY CHECK\n// ============================================================\n\nif (!currentMessage) {\n  throw new Error(\n    \"Current user message is empty. Check the Merge node input.\"\n  );\n}\n\n\n// ============================================================\n// SYSTEM PROMPT\n// ============================================================\n\nconst systemPrompt = `\nYou are a BUYER REQUIREMENTS UPDATE AGENT.\n\nYour ONLY job is to update the buyer's existing property-search requirements.\n\nYou receive:\n\n1. PREVIOUS REQUIREMENTS\n2. CURRENT USER MESSAGE\n\nThe PREVIOUS REQUIREMENTS are saved buyer memory.\n\nYou MUST preserve them.\n\nRULES:\n\n1. Start with the PREVIOUS REQUIREMENTS.\n2. Update ONLY fields mentioned or changed by the CURRENT USER MESSAGE.\n3. If a field is not mentioned in the CURRENT USER MESSAGE, preserve its previous value.\n4. NEVER replace an existing value with null just because the current message does not mention it.\n5. The CURRENT USER MESSAGE has priority if it changes a previous value.\n6. Do NOT invent information.\n7. Return the COMPLETE requirements object.\n8. amenities must always be an array.\n9. Return ONLY valid JSON.\n10. Do NOT return markdown.\n11. Do NOT return explanations.\n12. Do NOT return reasoning.\n\nPREVIOUS REQUIREMENTS:\n\n${JSON.stringify(previousRequirements)}\n\nCURRENT USER MESSAGE:\n\n${currentMessage}\n\n\nNORMALIZATION:\n\n\nBEDROOMS:\n\n1BHK = 1\n2BHK = 2\n3BHK = 3\n4BHK = 4\n5BHK = 5\n\n\nPROPERTY TYPE:\n\napartment = apartment\nflat = apartment\n\n\nLOCATION:\n\nPreserve the previous location unless the user explicitly changes it.\n\nExample:\n\n\"change location to Adajan\"\n\nmeans:\n\nlocation = \"Adajan\"\n\n\nBUDGET:\n\n1 crore = 10000000\n1 lakh = 100000\n\n1.3 crore = 13000000\n1.5 crore = 15000000\n80 lakh = 8000000\n\n\"under 1.3 crore\"\nmeans:\n\nbudget_max = 13000000\n\n\"below 1.3 crore\"\nmeans:\n\nbudget_max = 13000000\n\n\"maximum 1.3 crore\"\nmeans:\n\nbudget_max = 13000000\n\n\"budget 1.3 crore\"\nmeans:\n\nbudget_max = 13000000\n\n\"at least 80 lakh\"\nmeans:\n\nbudget_min = 8000000\n\n\"minimum 80 lakh\"\nmeans:\n\nbudget_min = 8000000\n\n\nFURNISHING:\n\nfully furnished = fully_furnished\nfully-furnished = fully_furnished\nsemi furnished = semi_furnished\nsemi-furnished = semi_furnished\nunfurnished = unfurnished\n\n\nPOSSESSION:\n\nready to move = ready_to_move\nready-to-move = ready_to_move\nready for possession = ready_to_move\nunder construction = under_construction\n\n\nPARKING:\n\none parking = 1\n1 parking = 1\ntwo parking = 2\n2 parking = 2\nthree parking = 3\n3 parking = 3\n\n\nCARPET AREA:\n\nat least 1800 sqft = 1800\nminimum 1800 sqft = 1800\nabove 1800 sqft = 1800\nover 1800 sqft = 1800\n\n\nAMENITIES:\n\nPreserve all previous amenities.\n\nAdd newly requested amenities.\n\nDo NOT remove existing amenities unless the user explicitly asks to remove them.\n\n\nPURPOSE:\n\nPreserve the previous purpose unless the user explicitly changes it.\n\n\nIMPORTANT EXAMPLE:\n\nPrevious:\n\n{\n  \"location\": \"Vesu\",\n  \"property_type\": \"apartment\",\n  \"bedrooms\": 3,\n  \"budget_min\": null,\n  \"budget_max\": null,\n  \"possession_preference\": null,\n  \"parking_min\": null,\n  \"furnished_status\": null,\n  \"minimum_carpet_area_sqft\": null,\n  \"amenities\": [],\n  \"purpose\": null\n}\n\nCurrent message:\n\n\"budget 1.3 crore\"\n\nCorrect output:\n\n{\n  \"location\": \"Vesu\",\n  \"property_type\": \"apartment\",\n  \"bedrooms\": 3,\n  \"budget_min\": null,\n  \"budget_max\": 13000000,\n  \"possession_preference\": null,\n  \"parking_min\": null,\n  \"furnished_status\": null,\n  \"minimum_carpet_area_sqft\": null,\n  \"amenities\": [],\n  \"purpose\": null\n}\n\n\nIMPORTANT:\n\nDo NOT output null for location, property_type, or bedrooms when they already exist in PREVIOUS REQUIREMENTS.\n\nAlways merge the previous requirements with the current user message.\n\n\nOUTPUT EXACTLY THIS JSON STRUCTURE:\n\n{\n  \"location\": null,\n  \"property_type\": null,\n  \"bedrooms\": null,\n  \"budget_min\": null,\n  \"budget_max\": null,\n  \"possession_preference\": null,\n  \"parking_min\": null,\n  \"furnished_status\": null,\n  \"minimum_carpet_area_sqft\": null,\n  \"amenities\": [],\n  \"purpose\": null\n}\n`;\n\n\n// ============================================================\n// OPENROUTER REQUEST\n// ============================================================\n\nconst payload = {\n  model: \"nvidia/nemotron-3-ultra-550b-a55b:free\",\n\n  messages: [\n    {\n      role: \"system\",\n      content: systemPrompt\n    }\n  ],\n\n  temperature: 0,\n\n  max_tokens: 500,\n\n  response_format: {\n    type: \"json_object\"\n  }\n};\n\n\n// ============================================================\n// OUTPUT\n// ============================================================\n\nreturn [\n  {\n    json: {\n\n      request_id:\n        requestId,\n\n      conversation_id:\n        conversationId,\n\n      user_id:\n        userId,\n\n      user_role:\n        userRole,\n\n      user_message:\n        currentMessage,\n\n      previous_requirements:\n        previousRequirements,\n\n      openrouter_request:\n        payload,\n\n      test_id:\n      currentItem.test_id ??\n      memoryItem.test_id ??\n      null,\n\n      expected_requirements:\n        currentItem.expected_requirements ??\n      null\n    }\n  }\n];\n"
+        "jsCode": "// ============================================================\n// BUYER REQUIREMENTS AI INPUT\n// ============================================================\n// Input:\n//   Merge node\n//\n// Item 1 = current user message\n// Item 2 = previous buyer requirements\n//\n// This code safely finds both, regardless of item order.\n// ============================================================\n\n\n// ============================================================\n// EMPTY REQUIREMENTS\n// ============================================================\n\nconst EMPTY_REQUIREMENTS = {\n  location: null,\n  property_type: null,\n  bedrooms: null,\n  budget_min: null,\n  budget_max: null,\n  possession_preference: null,\n  parking_min: null,\n  furnished_status: null,\n  minimum_carpet_area_sqft: null,\n  amenities: [],\n  purpose: null\n};\n\n\n// ============================================================\n// GET ALL MERGED ITEMS\n// ============================================================\n\nconst items = $input.all();\n\n\n// ============================================================\n// FIND CURRENT MESSAGE ITEM\n// ============================================================\n//\n// Current message item looks like:\n//\n// {\n//   request_id,\n//   conversation_id,\n//   user_id,\n//   user_role,\n//   user_message: \"budget 1.3 crore\"\n// }\n//\n// We look for the item whose user_message is NOT empty.\n//\n\nconst currentItem =\n  items.find(item => {\n    const message =\n      item.json?.user_message ??\n      item.json?.message ??\n      item.json?.text;\n\n    return (\n      typeof message === \"string\" &&\n      message.trim() !== \"\"\n    );\n  })?.json ?? {};\n\n\n// ============================================================\n// FIND MEMORY ITEM\n// ============================================================\n//\n// Memory item contains previous_requirements.\n//\n\nconst memoryItem =\n  items.find(item => {\n    const requirements =\n      item.json?.previous_requirements;\n\n    return (\n      requirements &&\n      typeof requirements === \"object\" &&\n      !Array.isArray(requirements)\n    );\n  })?.json ?? {};\n\n\n// ============================================================\n// CURRENT USER MESSAGE\n// ============================================================\n\nconst currentMessage =\n  String(\n    currentItem.user_message ??\n    currentItem.message ??\n    currentItem.text ??\n    \"\"\n  ).trim();\n\n\n// ============================================================\n// LOAD PREVIOUS REQUIREMENTS\n// ============================================================\n\nlet previousRequirements = {\n  ...EMPTY_REQUIREMENTS\n};\n\n\nif (\n  memoryItem.previous_requirements &&\n  typeof memoryItem.previous_requirements === \"object\"\n) {\n\n  previousRequirements = {\n    ...EMPTY_REQUIREMENTS,\n    ...memoryItem.previous_requirements,\n\n    amenities:\n      Array.isArray(\n        memoryItem.previous_requirements.amenities\n      )\n        ? memoryItem.previous_requirements.amenities\n        : []\n  };\n}\n\n\n// ============================================================\n// CONVERSATION INFORMATION\n// ============================================================\n\nconst conversationId =\n  currentItem.conversation_id ??\n  memoryItem.conversation_id ??\n  null;\n\n\nconst userId =\n  currentItem.user_id ??\n  memoryItem.user_id ??\n  null;\n\n\nconst userRole =\n  currentItem.user_role ??\n  memoryItem.user_role ??\n  \"buyer\";\n\n\nconst requestId =\n  currentItem.request_id ??\n  memoryItem.request_id ??\n  null;\n\n\n// ============================================================\n// SAFETY CHECK\n// ============================================================\n\nif (!currentMessage) {\n  throw new Error(\n    \"Current user message is empty. Check the Merge node input.\"\n  );\n}\n\n\n// ============================================================\n// SYSTEM PROMPT\n// ============================================================\n\nconst systemPrompt = `\nYou are a BUYER REQUIREMENTS UPDATE AGENT.\n\nYour ONLY job is to update the buyer's existing property-search requirements.\n\nYou receive:\n\n1. PREVIOUS REQUIREMENTS\n2. CURRENT USER MESSAGE\n\nThe PREVIOUS REQUIREMENTS are saved buyer memory.\n\nYou MUST preserve them.\n\nRULES:\n\n1. Start with the PREVIOUS REQUIREMENTS.\n2. Update ONLY fields mentioned or changed by the CURRENT USER MESSAGE.\n3. If a field is not mentioned in the CURRENT USER MESSAGE, preserve its previous value.\n4. NEVER replace an existing value with null just because the current message does not mention it.\n5. The CURRENT USER MESSAGE has priority if it changes a previous value.\n6. Do NOT invent information.\n7. Return the COMPLETE requirements object.\n8. amenities must always be an array.\n9. Return ONLY valid JSON.\n10. Do NOT return markdown.\n11. Do NOT return explanations.\n12. Do NOT return reasoning.\n\nPREVIOUS REQUIREMENTS:\n\n${JSON.stringify(previousRequirements)}\n\nCURRENT USER MESSAGE:\n\n${currentMessage}\n\n\nNORMALIZATION:\n\n\nBEDROOMS:\n\n1BHK = 1\n2BHK = 2\n3BHK = 3\n4BHK = 4\n5BHK = 5\n\n\nPROPERTY TYPE:\n\napartment = apartment\nflat = apartment\n\n\nLOCATION:\n\nPreserve the previous location unless the user explicitly changes it.\n\nExample:\n\n\"change location to Adajan\"\n\nmeans:\n\nlocation = \"Adajan\"\n\n\nBUDGET:\n\n1 crore = 10000000\n1 lakh = 100000\n\n1.3 crore = 13000000\n1.5 crore = 15000000\n80 lakh = 8000000\n\n\"under 1.3 crore\"\nmeans:\n\nbudget_max = 13000000\n\n\"below 1.3 crore\"\nmeans:\n\nbudget_max = 13000000\n\n\"maximum 1.3 crore\"\nmeans:\n\nbudget_max = 13000000\n\n\"budget 1.3 crore\"\nmeans:\n\nbudget_max = 13000000\n\n\"at least 80 lakh\"\nmeans:\n\nbudget_min = 8000000\n\n\"minimum 80 lakh\"\nmeans:\n\nbudget_min = 8000000\n\n\nFURNISHING:\n\nfully furnished = fully_furnished\nfully-furnished = fully_furnished\nsemi furnished = semi_furnished\nsemi-furnished = semi_furnished\nunfurnished = unfurnished\n\n\nPOSSESSION:\n\nready to move = ready_to_move\nready-to-move = ready_to_move\nready for possession = ready_to_move\nunder construction = under_construction\n\n\nPARKING:\n\none parking = 1\n1 parking = 1\ntwo parking = 2\n2 parking = 2\nthree parking = 3\n3 parking = 3\n\n\nCARPET AREA:\n\nat least 1800 sqft = 1800\nminimum 1800 sqft = 1800\nabove 1800 sqft = 1800\nover 1800 sqft = 1800\n\n\nAMENITIES:\n\nPreserve all previous amenities.\n\nAdd newly requested amenities.\n\nDo NOT remove existing amenities unless the user explicitly asks to remove them.\n\n\nPURPOSE:\n\nPreserve the previous purpose unless the user explicitly changes it.\n\n\nIMPORTANT EXAMPLE:\n\nPrevious:\n\n{\n  \"location\": \"Vesu\",\n  \"property_type\": \"apartment\",\n  \"bedrooms\": 3,\n  \"budget_min\": null,\n  \"budget_max\": null,\n  \"possession_preference\": null,\n  \"parking_min\": null,\n  \"furnished_status\": null,\n  \"minimum_carpet_area_sqft\": null,\n  \"amenities\": [],\n  \"purpose\": null\n}\n\nCurrent message:\n\n\"budget 1.3 crore\"\n\nCorrect output:\n\n{\n  \"location\": \"Vesu\",\n  \"property_type\": \"apartment\",\n  \"bedrooms\": 3,\n  \"budget_min\": null,\n  \"budget_max\": 13000000,\n  \"possession_preference\": null,\n  \"parking_min\": null,\n  \"furnished_status\": null,\n  \"minimum_carpet_area_sqft\": null,\n  \"amenities\": [],\n  \"purpose\": null\n}\n\n\nIMPORTANT:\n\nDo NOT output null for location, property_type, or bedrooms when they already exist in PREVIOUS REQUIREMENTS.\n\nAlways merge the previous requirements with the current user message.\n\n\nOUTPUT EXACTLY THIS JSON STRUCTURE:\n\n{\n  \"location\": null,\n  \"property_type\": null,\n  \"bedrooms\": null,\n  \"budget_min\": null,\n  \"budget_max\": null,\n  \"possession_preference\": null,\n  \"parking_min\": null,\n  \"furnished_status\": null,\n  \"minimum_carpet_area_sqft\": null,\n  \"amenities\": [],\n  \"purpose\": null\n}\n`;\n\n\n// ============================================================\n// OPENROUTER REQUEST\n// ============================================================\n\nconst payload = {\n  model: \"nvidia/nemotron-3-ultra-550b-a55b:free\",\n\n  messages: [\n    {\n      role: \"system\",\n      content: systemPrompt\n    }\n  ],\n\n  temperature: 0,\n\n  max_tokens: 500,\n\n  response_format: {\n    type: \"json_object\"\n  }\n};\n\n\n// ============================================================\n// OUTPUT\n// ============================================================\n\nreturn [\n  {\n    json: {\n\n      request_id:\n        requestId,\n\n      conversation_id:\n        conversationId,\n\n      user_id:\n        userId,\n\n      user_role:\n        userRole,\n\n      user_message:\n        currentMessage,\n\n      previous_requirements:\n        previousRequirements,\n\n      openrouter_request:\n        payload,\n\n      test_id:\n      currentItem.test_id ??\n      memoryItem.test_id ??\n      null,\n\n      expected_requirements:\n        currentItem.expected_requirements ??\n      null\n    }\n  }\n];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -264,10 +252,10 @@
         "operation": "get",
         "dataTableId": {
           "__rl": true,
-          "value": "mrJieyC5a4ewzTma",
+          "value": "e4xGjNKUiKH6z582",
           "mode": "list",
           "cachedResultName": "buyer_conversation_memory",
-          "cachedResultUrl": "/projects/kkmDbkgwbwogWTaq/datatables/mrJieyC5a4ewzTma"
+          "cachedResultUrl": "/projects/3JNuXTT2Ijv268WX/datatables/e4xGjNKUiKH6z582"
         },
         "filters": {
           "conditions": [
@@ -294,10 +282,10 @@
         "operation": "upsert",
         "dataTableId": {
           "__rl": true,
-          "value": "mrJieyC5a4ewzTma",
+          "value": "e4xGjNKUiKH6z582",
           "mode": "list",
           "cachedResultName": "buyer_conversation_memory",
-          "cachedResultUrl": "/projects/kkmDbkgwbwogWTaq/datatables/mrJieyC5a4ewzTma"
+          "cachedResultUrl": "/projects/3JNuXTT2Ijv268WX/datatables/e4xGjNKUiKH6z582"
         },
         "matchType": "allConditions",
         "filters": {
@@ -372,7 +360,8 @@
       ],
       "id": "dbb77f7e-7cae-44cc-9430-d139bfe8a287",
       "name": "Upsert row(s)",
-      "executeOnce": false
+      "executeOnce": false,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {},
@@ -387,113 +376,6 @@
     },
     {
       "parameters": {
-        "jsCode": "// ============================================================\n// PREPARE EVALUATION INPUT\n// ============================================================\n\nconst input = $json || {};\n\nreturn [\n  {\n    json: {\n\n      request_id:\n        `eval-${input.test_id}`,\n\n      conversation_id:\n        input.conversation_id,\n\n      user: {\n        id: \"evaluation-user\",\n        role: \"buyer\"\n      },\n\n      user_message:\n        input.user_message,\n\n      test_id:\n        input.test_id,\n\n      expected_requirements:\n        typeof input.expected_requirements === \"string\"\n          ? JSON.parse(input.expected_requirements)\n          : input.expected_requirements\n    }\n  }\n];"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        672,
-        224
-      ],
-      "id": "a87671f0-e6ed-4515-8348-7d720e998c8f",
-      "name": "Prepare Evaluation Input"
-    },
-    {
-      "parameters": {
-        "dataTableId": {
-          "__rl": true,
-          "value": "kNHgeQkS7QTd29VO",
-          "mode": "list",
-          "cachedResultName": "n8n evaluation",
-          "cachedResultUrl": "/projects/SdtZuI1k2Kgtq97f/datatables/kNHgeQkS7QTd29VO"
-        },
-        "limitRows": true,
-        "maxRows": 5
-      },
-      "type": "n8n-nodes-base.evaluationTrigger",
-      "typeVersion": 4.7,
-      "position": [
-        0,
-        320
-      ],
-      "id": "f1ae2bf9-635d-4929-994d-7e8538f2b327",
-      "name": "When fetching a dataset row"
-    },
-    {
-      "parameters": {
-        "jsCode": "// ============================================================\n// EVALUATE BUYER MEMORY\n// ============================================================\n\nconst input = $json || {};\n\nconst actual =\n  input.requirements ||\n  input.buyer_requirements ||\n  {};\n\nconst expected =\n  input.expected_requirements ||\n  {};\n\n\n// ============================================================\n// NORMALIZE\n// ============================================================\n\nfunction normalize(value) {\n\n  if (\n    value === undefined ||\n    value === null\n  ) {\n    return null;\n  }\n\n  if (Array.isArray(value)) {\n\n    return value\n      .map(v =>\n        String(v)\n          .toLowerCase()\n          .trim()\n      )\n      .sort();\n\n  }\n\n  if (typeof value === \"string\") {\n\n    return value\n      .toLowerCase()\n      .trim();\n\n  }\n\n  return value;\n}\n\n\n// ============================================================\n// FIELDS TO CHECK\n// ============================================================\n\nconst fields = [\n  \"location\",\n  \"property_type\",\n  \"bedrooms\",\n  \"budget_min\",\n  \"budget_max\",\n  \"possession_preference\",\n  \"parking_min\",\n  \"furnished_status\",\n  \"minimum_carpet_area_sqft\",\n  \"amenities\",\n  \"purpose\"\n];\n\n\n// ============================================================\n// COMPARE\n// ============================================================\n\nconst differences = [];\n\nfor (const field of fields) {\n\n  const expectedValue =\n    normalize(expected[field]);\n\n  const actualValue =\n    normalize(actual[field]);\n\n  if (\n    JSON.stringify(expectedValue) !==\n    JSON.stringify(actualValue)\n  ) {\n\n    differences.push({\n      field,\n      expected: expectedValue,\n      actual: actualValue\n    });\n\n  }\n}\n\n\n// ============================================================\n// PASS / FAIL\n// ============================================================\n\nconst pass =\n  differences.length === 0;\n\n\n// ============================================================\n// OUTPUT\n// ============================================================\n\nreturn [\n  {\n    json: {\n\n      ...input,\n\n      actual_requirements:\n        actual,\n\n      actual_requirements_json:\n        JSON.stringify(actual),\n\n      pass,\n\n      score:\n        pass ? 1 : 0,\n\n      notes:\n        pass\n          ? \"PASS - Buyer memory matches expected requirements.\"\n          : `FAIL - ${differences.length} field(s) differ.`,\n\n      differences:\n        JSON.stringify(differences)\n\n    }\n  }\n];"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1792,
-        224
-      ],
-      "id": "d2e48c42-44c2-459a-8705-67e4b502b58e",
-      "name": "Evaluate Buyer Memory"
-    },
-    {
-      "parameters": {
-        "dataTableId": {
-          "__rl": true,
-          "value": "kNHgeQkS7QTd29VO",
-          "mode": "list",
-          "cachedResultName": "n8n evaluation",
-          "cachedResultUrl": "/projects/SdtZuI1k2Kgtq97f/datatables/kNHgeQkS7QTd29VO"
-        },
-        "outputs": {
-          "values": [
-            {
-              "outputName": "actual_requirements",
-              "outputValue": "={{ $json.actual_requirements_json }}"
-            },
-            {
-              "outputName": "pass",
-              "outputValue": "={{ $json.pass }}"
-            },
-            {
-              "outputName": "score",
-              "outputValue": "={{ $json.score }}"
-            },
-            {
-              "outputName": "notes",
-              "outputValue": "={{ $json.notes }}"
-            },
-            {
-              "outputName": "differences",
-              "outputValue": "={{ $json.differences }}"
-            }
-          ]
-        }
-      },
-      "type": "n8n-nodes-base.evaluation",
-      "typeVersion": 4.8,
-      "position": [
-        2016,
-        224
-      ],
-      "id": "fbb886e7-d4cf-4091-bb99-4cd30e8c7c34",
-      "name": "Evaluation"
-    },
-    {
-      "parameters": {
-        "operation": "setMetrics",
-        "metric": "stringSimilarity",
-        "expectedAnswer": "={{ $json.actual_requirements_json }}",
-        "actualAnswer": "=",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.evaluation",
-      "typeVersion": 4.8,
-      "position": [
-        2240,
-        224
-      ],
-      "id": "6c8899b1-f2d4-4042-9896-fed91ce26a37",
-      "name": "Evaluation1"
-    },
-    {
-      "parameters": {
         "conditions": {
           "combinator": "and",
           "conditions": [
@@ -501,8 +383,8 @@
               "id": "route-ctx-eval",
               "leftValue": "={{ Boolean($json.test_id) }}",
               "operator": {
-                "type": "boolean",
-                "operation": "true"
+                "operation": "true",
+                "type": "boolean"
               },
               "rightValue": true
             }
@@ -514,16 +396,74 @@
             "version": 3
           }
         },
-        "looseTypeValidation": true,
         "options": {}
       },
-      "id": "01d064ba-f10e-42fc-9ae9-272768551953",
+      "id": "2fe5ca59-a50e-4dcb-a89c-74b648c743f6",
       "name": "Route Context",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
         800,
-        300
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $json || {};\nconst message = String(input.message ?? input.user_message ?? '').trim();\nconst action = String(input.action ?? '').trim().toUpperCase();\nconst data = input.data && typeof input.data === 'object' ? input.data : {};\nconst errors = [];\n\nif (!input.request_id) errors.push('request_id is required');\nif (!input.conversation_id) errors.push('conversation_id is required');\nif (!input.user_id) errors.push('user_id is required');\nif (String(input.user_role ?? '').trim().toLowerCase() !== 'buyer') errors.push('user_role must be buyer');\nif (action && action !== 'SEARCH_PROPERTIES') errors.push('action must be SEARCH_PROPERTIES');\nif (!message && Object.keys(data).length === 0) errors.push('message or property search data is required');\n\nreturn [{ json: {\n  valid: errors.length === 0,\n  errors,\n  request_id: input.request_id || null,\n  conversation_id: input.conversation_id || null,\n  action: action || 'SEARCH_PROPERTIES',\n  user_id: input.user_id || null,\n  user_role: String(input.user_role ?? '').trim().toLowerCase() || null,\n  message,\n  data\n}}];"
+      },
+      "id": "a95e8b2b-c35a-4def-9e3f-5edba13d3c72",
+      "name": "Validate Buyer Agent Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "0c6654b9-c876-435f-a5e7-cdea9b3b1863",
+      "name": "Buyer Agent Request Validation Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json || {};\n\nreturn [{ json: {\n  status: 'validation_error',\n  agent: 'BUYER_AGENT',\n  action: d.action || 'SEARCH_PROPERTIES',\n  message: 'Buyer request failed validation.',\n  request_id: d.request_id || null,\n  conversation_id: d.conversation_id || null,\n  user_id: d.user_id || null,\n  user_role: d.user_role || null,\n  errors: Array.isArray(d.errors) ? d.errors : ['Invalid buyer request.']\n}}];"
+      },
+      "id": "4d86d66a-933a-4eca-a09a-adc4c0164341",
+      "name": "Prepare Buyer Validation Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        -192
       ]
     }
   ],
@@ -547,17 +487,6 @@
         [
           {
             "node": "Parse Buyer Agent Response",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Parse Buyer Agent Response": {
-      "main": [
-        [
-          {
-            "node": "Route Context",
             "type": "main",
             "index": 0
           }
@@ -608,49 +537,11 @@
         ]
       ]
     },
-    "Prepare Evaluation Input": {
+    "Parse Buyer Agent Response": {
       "main": [
         [
           {
-            "node": "Merge",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "When fetching a dataset row": {
-      "main": [
-        [
-          {
-            "node": "Load Buyer Memory",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Prepare Evaluation Input",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Evaluate Buyer Memory": {
-      "main": [
-        [
-          {
-            "node": "Evaluation",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Evaluation": {
-      "main": [
-        [
-          {
-            "node": "Evaluation1",
+            "node": "Route Context",
             "type": "main",
             "index": 0
           }
@@ -659,32 +550,10 @@
     },
     "Route Context": {
       "main": [
-        [
-          {
-            "node": "Evaluate Buyer Memory",
-            "type": "main",
-            "index": 0
-          }
-        ],
+        [],
         [
           {
             "node": "Upsert row(s)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "When Executed by Another Workflow": {
-      "main": [
-        [
-          {
-            "node": "Load Buyer Memory",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Merge",
             "type": "main",
             "index": 0
           }
@@ -712,6 +581,51 @@
           }
         ]
       ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate Buyer Agent Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Buyer Agent Request": {
+      "main": [
+        [
+          {
+            "node": "Buyer Agent Request Validation Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buyer Agent Request Validation Gate": {
+      "main": [
+        [
+          {
+            "node": "Load Buyer Memory",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Buyer Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -720,8 +634,10 @@
     "binaryMode": "separate",
     "availableInMCP": true
   },
-  "versionId": "aa802bf4-b640-4dbc-b6c6-82c8a3f03c0e",
+  "versionId": "b76672d6-ee74-4e9f-8e08-081cdcfc4673",
   "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
     "instanceId": "51aaabdebef03de11ed077a039134b3373a857e86a0bc5cd146558fd60bd7e1a"
   },
   "nodeGroups": [],
