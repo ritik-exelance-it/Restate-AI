@@ -143,7 +143,7 @@
           "cachedResultName": "Leads",
           "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblO1zAMKHJOfejdz"
         },
-        "filterByFormula": "{assigned_agent} = \"agent001\"",
+        "filterByFormula": "={{ \"{assigned_agent}='\" + String($json.user_id || '') + \"'\" }}",
         "options": {}
       },
       "type": "n8n-nodes-base.airtable",

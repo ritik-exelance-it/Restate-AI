@@ -139,7 +139,7 @@
                 "combinator": "and"
               },
               "renameOutput": true,
-              "outputKey": "SEARCH_CALENDAR_EMAIL"
+              "outputKey": "SEARCH_EMAIL"
             },
             {
               "conditions": {
@@ -354,7 +354,7 @@
         "end": "={{ $json.data.end }}",
         "additionalFields": {
           "attendees": [
-            "=\n  {{ $json.data.attendees || [] }}\n"
+            "={{ $json.data.attendees || [] }}"
           ],
           "description": "={{ $json.data.description || \"\" }}",
           "summary": "={{ $json.data.summary }}"

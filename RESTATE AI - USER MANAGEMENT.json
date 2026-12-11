@@ -189,7 +189,7 @@
           "cachedResultName": "users",
           "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblaVxNdbzQ0QHQiu"
         },
-        "filterByFormula": "=={user id}='{{ $('Validate User Management Request').first().json.user_id }}'",
+        "filterByFormula": "={{ \"{user id}='\" + String($('Validate User Management Request').first().json.user_id || '').replace(/'/g, \"\\\\'\") + \"'\" }}",
         "returnAll": false,
         "options": {},
         "sort": {
@@ -457,8 +457,8 @@
           "value": {
             "role": "={{ $json.role }}",
             "user id": "={{ $json.user_id }}",
-            "Updated at": "={{ $json.updates.updated_at }}",
-            "Requirements": "={{ JSON.stringify($json.updates.requirements) }}"
+            "Updated at": "={{ $json.updated_at }}",
+            "Requirements": "={{ $json.requirements }}"
           },
           "matchingColumns": [
             "user id"
@@ -649,6 +649,32 @@
       ],
       "id": "e6394ac5-0056-4c76-ac30-b07d352db9b3",
       "name": "Prepare Validation Error Response"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all();\nconst row = rows[0]?.json || {};\nconst fields = row.fields || row;\n\nconst upd = $('Prepare User Update').first().json || {};\nconst updates = upd.updates || {};\n\nconst requirements =\n  updates.requirements !== undefined\n    ? JSON.stringify(updates.requirements)\n    : (fields.Requirements ?? fields.requirements ?? '');\n\nreturn [{\n  json: {\n    user_id: upd.user_id,\n    role: upd.role || fields.role || null,\n    requirements,\n    updated_at: updates.updated_at || new Date().toISOString()\n  }\n}];"
+      },
+      "id": "4a8800c2-d83c-48e3-9aee-f81081203ef4",
+      "name": "Merge Profile Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "b7232c13-38da-42e4-a095-af1be789c11c",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -800,
+        300
+      ]
     }
   ],
   "pinData": {
@@ -734,6 +760,11 @@
             "node": "Prepare User Response",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Merge Profile Update",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -764,7 +795,7 @@
       "main": [
         [
           {
-            "node": "Update record",
+            "node": "Search records",
             "type": "main",
             "index": 0
           }
@@ -805,6 +836,28 @@
         [
           {
             "node": "Prepare Validation Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Profile Update": {
+      "main": [
+        [
+          {
+            "node": "Update record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate User Management Request",
             "type": "main",
             "index": 0
           }

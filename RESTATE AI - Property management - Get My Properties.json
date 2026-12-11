@@ -124,7 +124,8 @@
           "cachedResultName": "Properties",
           "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblilDLeL70CUu6xA"
         },
-        "options": {}
+        "options": {},
+        "filterByFormula": "={{ \"{owner_user_id}='\" + String($json.user_id || '') + \"'\" }}"
       },
       "type": "n8n-nodes-base.airtable",
       "typeVersion": 2.2,

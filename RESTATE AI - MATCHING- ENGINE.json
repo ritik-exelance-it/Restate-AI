@@ -93,7 +93,7 @@
           "cachedResultName": "Properties",
           "cachedResultUrl": "https://airtable.com/appJg6HtyTrMgHx4B/tblilDLeL70CUu6xA"
         },
-        "filterByFormula": "=={property_id}='{{ $('Validate Property Buyer Match Request').first().json.property_id }}'",
+        "filterByFormula": "={{ \"{property_id}='\" + String($('Validate Property Buyer Match Request').first().json.property_id || '').replace(/'/g, \"\\\\'\") + \"'\" }}",
         "returnAll": false,
         "options": {}
       },

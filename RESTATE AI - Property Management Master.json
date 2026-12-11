@@ -288,7 +288,7 @@
         384
       ],
       "id": "d594c240-e0aa-41c7-beb0-12d5661db13d",
-      "name": "Call 'RESTATE AI - Property management - Get My Properties'1"
+      "name": "Call 'RESTATE AI - Property management - Update Property'"
     },
     {
       "parameters": {
@@ -316,7 +316,7 @@
         576
       ],
       "id": "738b2aa1-dbf1-46a0-8601-8361efe22df7",
-      "name": "Call 'RESTATE AI - Property management - Get My Properties'3"
+      "name": "Call 'RESTATE AI - Property management - Change Listing Status'"
     },
     {
       "parameters": {
@@ -403,14 +403,14 @@
         ],
         [
           {
-            "node": "Call 'RESTATE AI - Property management - Get My Properties'1",
+            "node": "Call 'RESTATE AI - Property management - Update Property'",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Call 'RESTATE AI - Property management - Get My Properties'3",
+            "node": "Call 'RESTATE AI - Property management - Change Listing Status'",
             "type": "main",
             "index": 0
           }

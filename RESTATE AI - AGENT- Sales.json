@@ -149,10 +149,10 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "Wa6sGMy5X2vmeIFM",
+          "value": "nFMypBbgGuDlnoNF",
           "mode": "list",
           "cachedResultUrl": "/workflow/Wa6sGMy5X2vmeIFM",
-          "cachedResultName": "RESTATE AI — TOOL — Get My Leads"
+          "cachedResultName": "RESTATE AI - SALES Agent - Get My Leads"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -411,6 +411,13 @@
         [
           {
             "node": "Call 'RESTATE AI — TOOL — Get My Leads'",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sales AI Agent- Final Response",
             "type": "main",
             "index": 0
           }
