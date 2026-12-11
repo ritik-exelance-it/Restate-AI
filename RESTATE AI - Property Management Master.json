@@ -210,20 +210,32 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "PZImqqc8VcpiagT7",
+          "value": "sbtL4YHJ4LDfpst9",
           "mode": "list",
-          "cachedResultUrl": "/workflow/PZImqqc8VcpiagT7",
+          "cachedResultUrl": "/workflow/sbtL4YHJ4LDfpst9",
           "cachedResultName": "RESTATE AI - Property management - Add Property"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
-          "value": {},
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "user_id": "={{ $json.user_id }}",
+            "user_role": "={{ $json.user_role }}",
+            "action": "={{ $json.action }}",
+            "property_id": "={{ $json.property_id }}",
+            "data": "={{ $json.data || {} }}",
+            "updates": "={{ $json.updates || $json.data?.updates || {} }}",
+            "property": "={{ $json.property || $json.data || {} }}"
+          },
           "matchingColumns": [],
           "schema": [],
           "attemptToConvertTypes": false,
-          "convertFieldsToString": true
+          "convertFieldsToString": false
         },
-        "options": {}
+        "options": {
+          "waitForSubWorkflow": true
+        }
       },
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
@@ -238,20 +250,31 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "vKeMXspsdwQCFsYq",
+          "value": "sQUzNst7ryZtnm8b",
           "mode": "list",
-          "cachedResultUrl": "/workflow/vKeMXspsdwQCFsYq",
+          "cachedResultUrl": "/workflow/sQUzNst7ryZtnm8b",
           "cachedResultName": "RESTATE AI - Property management - Get My Properties"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
-          "value": {},
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "user_id": "={{ $json.user_id }}",
+            "user_role": "={{ $json.user_role }}",
+            "action": "={{ $json.action }}",
+            "property_id": "={{ $json.property_id }}",
+            "data": "={{ $json.data || {} }}",
+            "updates": "={{ $json.updates || $json.data?.updates || {} }}"
+          },
           "matchingColumns": [],
           "schema": [],
           "attemptToConvertTypes": false,
-          "convertFieldsToString": true
+          "convertFieldsToString": false
         },
-        "options": {}
+        "options": {
+          "waitForSubWorkflow": true
+        }
       },
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
@@ -266,20 +289,31 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "ajyTwgvFryzX3Wve",
+          "value": "O350PMOJj8YZpHOZ",
           "mode": "list",
-          "cachedResultUrl": "/workflow/ajyTwgvFryzX3Wve",
+          "cachedResultUrl": "/workflow/O350PMOJj8YZpHOZ",
           "cachedResultName": "RESTATE AI - Property management - Update Property"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
-          "value": {},
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "user_id": "={{ $json.user_id }}",
+            "user_role": "={{ $json.user_role }}",
+            "action": "={{ $json.action }}",
+            "property_id": "={{ $json.property_id }}",
+            "data": "={{ $json.data || {} }}",
+            "updates": "={{ $json.updates || $json.data?.updates || {} }}"
+          },
           "matchingColumns": [],
           "schema": [],
           "attemptToConvertTypes": false,
-          "convertFieldsToString": true
+          "convertFieldsToString": false
         },
-        "options": {}
+        "options": {
+          "waitForSubWorkflow": true
+        }
       },
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
@@ -294,20 +328,31 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "F48ChPpggX5n3Wi7",
+          "value": "2a0FwoDC7d61Qa66",
           "mode": "list",
-          "cachedResultUrl": "/workflow/F48ChPpggX5n3Wi7",
+          "cachedResultUrl": "/workflow/2a0FwoDC7d61Qa66",
           "cachedResultName": "RESTATE AI - Property management - Change Listing Status"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
-          "value": {},
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "user_id": "={{ $json.user_id }}",
+            "user_role": "={{ $json.user_role }}",
+            "action": "={{ $json.action }}",
+            "property_id": "={{ $json.property_id }}",
+            "data": "={{ $json.data || {} }}",
+            "updates": "={{ $json.updates || $json.data?.updates || {} }}"
+          },
           "matchingColumns": [],
           "schema": [],
           "attemptToConvertTypes": false,
-          "convertFieldsToString": true
+          "convertFieldsToString": false
         },
-        "options": {}
+        "options": {
+          "waitForSubWorkflow": true
+        }
       },
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,

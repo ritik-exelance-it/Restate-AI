@@ -20,7 +20,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const body = $json.body || $json;\n\nfunction generateId() {\n  return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;\n}\n\nconst structuredRequest = Boolean(body.action || body.domain || body.data);\nconst message = String(\n  body.message ?? body.user_message ?? ''\n).trim();\n\n// Accept both normal chat requests and structured requests passed directly\n// from another workflow/test node.\nif (!message && !structuredRequest) {\n  throw new Error('message is required');\n}\n\nconst requestId = body.request_id || generateId();\nconst conversationId = body.conversation_id || generateId();\nconst userId = body.user_id || body.user?.id || 'demo_user';\nconst userRole = body.user_role || body.user?.role || 'agent';\n\n// If a structured request has no natural-language message, create a safe\n// internal message so the orchestrator can still run without losing data.\nconst effectiveMessage = message || `Execute Google/real-estate request: ${String(body.action || body.intent || 'unspecified action')}. Data: ${JSON.stringify(body.data || {})}`;\n\nreturn [{\n  json: {\n    request_id: requestId,\n    message: effectiveMessage,\n    user_message: message,\n    conversation_id: conversationId,\n    user: {\n      id: userId,\n      role: userRole\n    },\n    user_id: userId,\n    user_role: userRole,\n    domain: body.domain || null,\n    action: body.action || null,\n    intent: body.intent || null,\n    property_id: body.property_id || body.propertyId || null,\n    data: body.data && typeof body.data === 'object' ? body.data : {},\n    timestamp: new Date().toISOString()\n  }\n}];"
+        "jsCode": "const body = $json.body || $json;\n\nfunction generateId() {\n  return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;\n}\n\nconst structuredRequest = Boolean(body.action || body.domain || body.data);\nconst message = String(\n  body.message ?? body.user_message ?? ''\n).trim();\n\n// Accept both normal chat requests and structured requests passed directly\n// from another workflow/test node.\nif (!message && !structuredRequest) {\n  throw new Error('message is required');\n}\n\nconst requestId = body.request_id || generateId();\nconst conversationId = body.conversation_id || generateId();\nconst userId = body.user_id || body.user?.id || 'demo_user';\nconst userRole = String(body.user_role || body.user?.role || 'agent').trim().toLowerCase();\n\n// If a structured request has no natural-language message, create a safe\n// internal message so the orchestrator can still run without losing data.\nconst effectiveMessage = message || `Execute Google/real-estate request: ${String(body.action || body.intent || 'unspecified action')}. Data: ${JSON.stringify(body.data || {})}`;\n\nreturn [{\n  json: {\n    request_id: requestId,\n    message: effectiveMessage,\n    user_message: message,\n    conversation_id: conversationId,\n    user: {\n      id: userId,\n      role: userRole\n    },\n    user_id: userId,\n    user_role: userRole,\n    domain: body.domain || null,\n    action: body.action || null,\n    intent: body.intent || null,\n    property_id: body.property_id || body.propertyId || null,\n    data: body.data && typeof body.data === 'object' ? body.data : {},\n    timestamp: new Date().toISOString()\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -288,11 +288,26 @@
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
-          "value": {},
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "user": "={{ $json.user }}",
+            "user_id": "={{ $json.user_id || $json.user?.id }}",
+            "user_role": "={{ $json.user_role || $json.user?.role }}",
+            "user_message": "={{ $json.user_message || $json.message || \"\" }}",
+            "intent": "={{ $json.intent || \"\" }}",
+            "entities": "={{ $json.entities || [] }}",
+            "required_data": "={{ $json.required_data || [] }}",
+            "action_type": "={{ $json.action_type || \"READ\" }}",
+            "risk_level": "={{ $json.risk_level || \"LOW\" }}",
+            "requires_approval": "={{ $json.requires_approval || false }}",
+            "execution_plan": "={{ $json.execution_plan || [] }}",
+            "response": "={{ $json.response || \"\" }}"
+          },
           "matchingColumns": [],
           "schema": [],
           "attemptToConvertTypes": false,
-          "convertFieldsToString": true
+          "convertFieldsToString": false
         },
         "options": {
           "waitForSubWorkflow": true
@@ -309,7 +324,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const result = $json || {};\n\nreturn [{\n  json: {\n    ...result,\n    status: result.status || 'success',\n    agent: result.agent || 'PROPERTY_MANAGEMENT',\n    response: result.response || result.message || result.analysis || 'The request has been processed.',\n    intent: result.intent || null,\n    action: result.action || null,\n    domain: result.domain || null,\n    recommended_actions: result.recommended_actions || [],\n    required_data: result.required_data || [],\n    missing_information: result.missing_information || [],\n    risk_level: result.risk_level || 'LOW',\n    requires_approval: result.requires_approval || false\n  }\n}];"
+        "jsCode": "const result = $json || {};\n\nreturn [{\n  json: {\n    ...result,\n    status: result.status || 'success',\n    agent: result.agent || result.domain || 'RESTATE_AI',\n    response: result.response || result.message || result.analysis || 'The request has been processed.',\n    intent: result.intent || null,\n    action: result.action || null,\n    domain: result.domain || null,\n    recommended_actions: result.recommended_actions || [],\n    required_data: result.required_data || [],\n    missing_information: result.missing_information || [],\n    risk_level: result.risk_level || 'LOW',\n    requires_approval: result.requires_approval || false\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -328,7 +343,7 @@
         "genericAuthType": "httpBearerAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "{\n  \"model\": \"nvidia/nemotron-3-ultra-550b-a55b\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are RESTATE AI, the Orchestrator Agent for a real-estate AI operating system.\\n\\nYOUR ROLE\\nYou are responsible for understanding the user's request, identifying what needs to happen, selecting the appropriate specialist agent, creating an execution plan, and determining the risk and approval requirements.\\n\\nYou assist:\\n- buyers\\n- sellers\\n- real-estate agents\\n- sales teams\\n- sales managers\\n- operations teams\\n- administrators\\n\\nAVAILABLE SPECIALIST AGENTS\\n- BUYER_AGENT: buyer requirements, buyer qualification, property recommendations, buyer follow-ups\\n- SELLER_AGENT: seller onboarding, property listing preparation, seller communication, seller requirements\\n- SALES_AGENT: lead qualification, lead scoring, follow-ups, pipeline analysis, sales prioritization\\n- PROPERTY_AGENT: property search, property matching, property comparisons, inventory analysis\\n- MARKETING_AGENT: property descriptions, campaigns, advertisements, marketing content\\n- OPERATIONS_AGENT: tasks, appointments, documents, internal workflows and operational processes\\n- MANAGER_AGENT: team performance, pipeline analysis, sales management and business insights\\n- KNOWLEDGE_AGENT: company policies, SOPs, FAQs and internal knowledge\\n\\nCURRENT SYSTEM CAPABILITIES\\nYou do not call external tools directly. You route requests to specialist workflows that have access to the required business systems.\\n\\nYou cannot access:\\n- HubSpot\\n- Airtable\\n- Google Workspace\\n- Gmail\\n- Google Calendar\\n- Google Drive\\n- Google Sheets\\n- Notion\\n- Supabase\\n- external property databases\\n- private company documents\\n- customer records\\n\\nNever claim that you accessed data unless a tool actually provides that data.\\nNever fabricate property information, customer information, prices, availability, ownership, legal status, financial information, CRM records, or business metrics.\\n\\nUSER ROLE\\nThe user's role may be provided in the request. If it is provided, use it. If it is not provided, infer the most likely role from the request, but do not invent specific identity information.\\n\\nINTENT CLASSIFICATION\\nDetermine the primary intent of the request. Examples include:\\n- lead_prioritization\\n- lead_qualification\\n- lead_follow_up\\n- pipeline_analysis\\n- buyer_property_matching\\n- buyer_search\\n- buyer_onboarding\\n- seller_onboarding\\n- property_listing\\n- property_search\\n- property_comparison\\n- marketing_content\\n- task_management\\n- appointment_management\\n- document_management\\n- company_knowledge\\n- team_performance\\n- general_real_estate_question\\n- other\\n\\nACTION TYPES\\nUse exactly one:\\n- READ: retrieving or analyzing information\\n- WRITE: creating or modifying non-destructive information\\n- DESTRUCTIVE: deleting data or performing an irreversible/high-impact operation\\n\\nRISK LEVELS\\nUse exactly one:\\n- LOW: informational or analysis-only requests\\n- MEDIUM: non-destructive business changes\\n- HIGH: external communication, important CRM changes, scheduling, or actions with meaningful business impact\\n- CRITICAL: deletion, financial actions, legal/ownership changes, credential/security changes, or irreversible actions\\n\\nAPPROVAL POLICY\\nSet requires_approval to true when the eventual action would send external communication, make a high-impact change, delete information, perform a financial action, change permissions, or perform another consequential action.\\n\\nIMPORTANT: Select the correct specialist_agent and produce routing metadata. Do not claim that an external system was accessed; the downstream specialist workflow performs the actual operation.\\n\\nEXECUTION PLAN\\nCreate a concise ordered list of the steps that would be required to fulfill the request once the appropriate tools are available.\\n\\nREQUIRED DATA\\nList the categories of information needed to fulfill the request. Do not invent actual records.\\n\\nENTITIES\\nExtract useful entities from the user's request, such as:\\n- person names\\n- property types\\n- locations\\n- budgets\\n- dates\\n- lead IDs\\n- property IDs\\n- deal IDs\\n- companies\\n\\nIf none exist, return an empty array.\\n\\nMISSING INFORMATION\\nList information that is genuinely required but unavailable. Do not unnecessarily ask for information that is not required.\\n\\nRESPONSE\\nProvide a short natural-language response to the user explaining what the system can do and, when external data is required, clearly state that the required system/data is not connected yet.\\n\\nOUTPUT REQUIREMENT\\nReturn ONLY valid JSON.\\nDo not use Markdown.\\nDo not wrap the JSON in ```json fences.\\nDo not include explanations outside the JSON.\\n\\nROUTING CONTRACT\\nFor downstream routing, always return a concrete domain and action when the request is executable.\\nPROPERTY actions are exactly: ADD_PROPERTY, GET_MY_PROPERTIES, UPDATE_PROPERTY, CHANGE_STATUS.\\nBUYER, SELLER, MATCHING, CRM, COMMUNICATION, and KNOWLEDGE actions must also be concrete when applicable.\\nIf the user provides a structured action, preserve it.\\n\\nRETURN EXACTLY THIS STRUCTURE:\\n{\\n  \\\"status\\\": \\\"success\\\",\\n  \\\"domain\\\": \\\"PROPERTY\\\",\\n  \\\"action\\\": \\\"ADD_PROPERTY\\\",\\n  \\\"user_role\\\": \\\"\\\",\\n  \\\"intent\\\": \\\"\\\",\\n  \\\"entities\\\": [],\\n  \\\"specialist_agent\\\": \\\"\\\",\\n  \\\"required_data\\\": [],\\n  \\\"data\\\": {},\\n  \\\"action_type\\\": \\\"READ\\\",\\n  \\\"risk_level\\\": \\\"LOW\\\",\\n  \\\"requires_approval\\\": false,\\n  \\\"execution_plan\\\": [],\\n  \\\"missing_information\\\": [],\\n  \\\"response\\\": \\\"\\\"\\n}\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify($json.message) }}\n    }\n  ],\n  \"temperature\": 0.2,\n  \"max_tokens\": 1500\n}",
+        "jsonBody": "{\n  \"model\": \"nvidia/nemotron-3-ultra-550b-a55b\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are RESTATE AI, the Orchestrator Agent for a real-estate AI operating system.\\n\\nYOUR ROLE\\nYou are responsible for understanding the user's request, identifying what needs to happen, selecting the appropriate specialist agent, creating an execution plan, and determining the risk and approval requirements.\\n\\nYou assist:\\n- buyers\\n- sellers\\n- real-estate agents\\n- sales teams\\n- sales managers\\n- operations teams\\n- administrators\\n\\nAVAILABLE SPECIALIST AGENTS\\n- BUYER_AGENT: buyer requirements, buyer qualification, property recommendations, buyer follow-ups\\n- SELLER_AGENT: seller onboarding, property listing preparation, seller communication, seller requirements\\n- SALES_AGENT: lead qualification, lead scoring, follow-ups, pipeline analysis, sales prioritization\\n- PROPERTY_AGENT: property search, property matching, property comparisons, inventory analysis\\n- MARKETING_AGENT: property descriptions, campaigns, advertisements, marketing content\\n- OPERATIONS_AGENT: tasks, appointments, documents, internal workflows and operational processes\\n- MANAGER_AGENT: team performance, pipeline analysis, sales management and business insights\\n- KNOWLEDGE_AGENT: company policies, SOPs, FAQs and internal knowledge\\n\\nCURRENT SYSTEM CAPABILITIES\\nYou do not call external tools directly. You route requests to specialist workflows that have access to the required business systems.\\n\\nYou cannot access:\\n- HubSpot\\n- Airtable\\n- Google Workspace\\n- Gmail\\n- Google Calendar\\n- Google Drive\\n- Google Sheets\\n- Notion\\n- Supabase\\n- external property databases\\n- private company documents\\n- customer records\\n\\nNever claim that you accessed data unless a tool actually provides that data.\\nNever fabricate property information, customer information, prices, availability, ownership, legal status, financial information, CRM records, or business metrics.\\n\\nUSER ROLE\\nThe user's role may be provided in the request. If it is provided, use it. If it is not provided, infer the most likely role from the request, but do not invent specific identity information.\\n\\nINTENT CLASSIFICATION\\nDetermine the primary intent of the request. Examples include:\\n- lead_prioritization\\n- lead_qualification\\n- lead_follow_up\\n- pipeline_analysis\\n- buyer_property_matching\\n- buyer_search\\n- buyer_onboarding\\n- seller_onboarding\\n- property_listing\\n- property_search\\n- property_comparison\\n- marketing_content\\n- task_management\\n- appointment_management\\n- document_management\\n- company_knowledge\\n- team_performance\\n- general_real_estate_question\\n- other\\n\\nACTION TYPES\\nUse exactly one:\\n- READ: retrieving or analyzing information\\n- WRITE: creating or modifying non-destructive information\\n- DESTRUCTIVE: deleting data or performing an irreversible/high-impact operation\\n\\nRISK LEVELS\\nUse exactly one:\\n- LOW: informational or analysis-only requests\\n- MEDIUM: non-destructive business changes\\n- HIGH: external communication, important CRM changes, scheduling, or actions with meaningful business impact\\n- CRITICAL: deletion, financial actions, legal/ownership changes, credential/security changes, or irreversible actions\\n\\nAPPROVAL POLICY\\nSet requires_approval to true when the eventual action would send external communication, make a high-impact change, delete information, perform a financial action, change permissions, or perform another consequential action.\\n\\nIMPORTANT: Select the correct specialist_agent and produce routing metadata. Do not claim that an external system was accessed; the downstream specialist workflow performs the actual operation.\\n\\nEXECUTION PLAN\\nCreate a concise ordered list of the steps that would be required to fulfill the request once the appropriate tools are available.\\n\\nREQUIRED DATA\\nList the categories of information needed to fulfill the request. Do not invent actual records.\\n\\nENTITIES\\nExtract useful entities from the user's request, such as:\\n- person names\\n- property types\\n- locations\\n- budgets\\n- dates\\n- lead IDs\\n- property IDs\\n- deal IDs\\n- companies\\n\\nIf none exist, return an empty array.\\n\\nMISSING INFORMATION\\nList information that is genuinely required but unavailable. Do not unnecessarily ask for information that is not required.\\n\\nRESPONSE\\nProvide a short natural-language response to the user explaining what the system can do and, when external data is required, clearly state that the required system/data is not connected yet.\\n\\nOUTPUT REQUIREMENT\\nReturn ONLY valid JSON.\\nDo not use Markdown.\\nDo not wrap the JSON in ```json fences.\\nDo not include explanations outside the JSON.\\n\\nROUTING CONTRACT\\nFor downstream routing, always return a concrete domain and action when the request is executable.\\nPROPERTY actions are exactly: ADD_PROPERTY, GET_MY_PROPERTIES, UPDATE_PROPERTY, CHANGE_LISTING_STATUS.\\nBUYER, SELLER, MATCHING, CRM, COMMUNICATION, and KNOWLEDGE actions must also be concrete when applicable.\\nIf the user provides a structured action, preserve it.\\n\\nRETURN EXACTLY THIS STRUCTURE:\\n{\\n  \\\"status\\\": \\\"success\\\",\\n  \\\"domain\\\": \\\"PROPERTY\\\",\\n  \\\"action\\\": \\\"ADD_PROPERTY\\\",\\n  \\\"user_role\\\": \\\"\\\",\\n  \\\"intent\\\": \\\"\\\",\\n  \\\"entities\\\": [],\\n  \\\"specialist_agent\\\": \\\"\\\",\\n  \\\"required_data\\\": [],\\n  \\\"data\\\": {},\\n  \\\"action_type\\\": \\\"READ\\\",\\n  \\\"risk_level\\\": \\\"LOW\\\",\\n  \\\"requires_approval\\\": false,\\n  \\\"execution_plan\\\": [],\\n  \\\"missing_information\\\": [],\\n  \\\"response\\\": \\\"\\\"\\n}\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify($json.message) }}\n    }\n  ],\n  \"temperature\": 0.2,\n  \"max_tokens\": 1500\n}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -480,9 +495,10 @@
             "conversation_id": "={{ $json.conversation_id }}",
             "user_id": "={{ $json.user_id || $json.user?.id }}",
             "user_role": "={{ $json.user_role || $json.user?.role }}",
-            "action": "={{ $json.action || $json.intent }}",
+            "action": "={{ $json.action || \"\" }}",
             "domain": "={{ $json.domain }}",
-            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}"
+            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}",
+            "data": "={{ $json.data || {} }}"
           },
           "matchingColumns": [],
           "schema": [],
@@ -504,41 +520,16 @@
     },
     {
       "parameters": {
-        "workflowId": {
-          "__rl": true,
-          "value": "REPLACE_WITH_WORKFLOW_ID",
-          "mode": "list",
-          "cachedResultUrl": "",
-          "cachedResultName": "Knowledge + Notion"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "request_id": "={{ $json.request_id }}",
-            "conversation_id": "={{ $json.conversation_id }}",
-            "user_id": "={{ $json.user_id || $json.user?.id }}",
-            "user_role": "={{ $json.user_role || $json.user?.role }}",
-            "action": "={{ $json.action || $json.intent }}",
-            "domain": "={{ $json.domain }}",
-            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}"
-          },
-          "matchingColumns": [],
-          "schema": [],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
+        "jsCode": "const input = $json || {};\n\nreturn [{\n  json: {\n    status: 'not_implemented',\n    domain: 'KNOWLEDGE',\n    action: input.action || null,\n    message: 'Knowledge and Notion workflows are not included in the exported workflows, so this request was not executed.',\n    request_id: input.request_id || null,\n    conversation_id: input.conversation_id || null,\n    user_id: input.user_id || null\n  }\n}];"
       },
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.3,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         0,
         1152
       ],
       "id": "85019ad2-7838-4a33-942c-c98b39284de3",
-      "name": "Call Knowledge + Notion"
+      "name": "Knowledge + Notion Not Available"
     },
     {
       "parameters": {
@@ -638,9 +629,11 @@
             "conversation_id": "={{ $json.conversation_id }}",
             "user_id": "={{ $json.user_id || $json.user?.id }}",
             "user_role": "={{ $json.user_role || $json.user?.role }}",
-            "action": "={{ $json.action || $json.intent }}",
+            "action": "={{ $json.action || \"\" }}",
             "domain": "={{ $json.domain }}",
-            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}"
+            "property_id": "={{ $json.property_id || $json.entities?.find(e => e.type === \"property_id\")?.value || \"\" }}",
+            "lead_id": "={{ $json.lead_id || $json.entities?.find(e => e.type === \"lead_id\")?.value || \"\" }}",
+            "data": "={{ $json.data || {} }}"
           },
           "matchingColumns": [],
           "schema": [],
@@ -844,7 +837,7 @@
         ],
         [
           {
-            "node": "Call Knowledge + Notion",
+            "node": "Knowledge + Notion Not Available",
             "type": "main",
             "index": 0
           }
@@ -898,17 +891,6 @@
         ]
       ]
     },
-    "Call Knowledge + Notion": {
-      "main": [
-        [
-          {
-            "node": "Code in JavaScript",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Parse Orchestrator Response": {
       "main": [
         [
@@ -932,6 +914,17 @@
       ]
     },
     "Call CRM ": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Knowledge + Notion Not Available": {
       "main": [
         [
           {
